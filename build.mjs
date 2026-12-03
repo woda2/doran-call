@@ -26,6 +26,21 @@ const keyFields = `
       <div class="keyrow"><button class="secondary" id="btnTryVoice" type="button">들어 보기</button><span id="voiceState" role="status"></span></div>
     </div>
     <div class="field">
+      <label for="setElKey">AI 목소리 키 (ElevenLabs)</label>
+      <input id="setElKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ElevenLabs API 키">
+      <small>넣으면 사람처럼 자연스러운 목소리로 말해요. 친구가 하는 말이 ElevenLabs로 보내지고, 키는 이 기기에만 저장돼요.</small>
+      <div class="keyrow"><button class="secondary" id="btnLoadVoices" type="button">목소리 불러오기</button><span id="elState" role="status"></span></div>
+      <div class="elvoices" id="elVoices" hidden>
+        <div class="elrow"><label for="elVoice_mari">마리</label><select id="elVoice_mari"></select><button class="secondary" id="elTry_mari" type="button">들어 보기</button></div>
+        <div class="elrow"><label for="elVoice_songi">송이</label><select id="elVoice_songi"></select><button class="secondary" id="elTry_songi" type="button">들어 보기</button></div>
+        <div class="elrow"><label for="elVoice_parang">파랑이</label><select id="elVoice_parang"></select><button class="secondary" id="elTry_parang" type="button">들어 보기</button></div>
+      </div>
+    </div>
+    <div class="field">
+      <label for="setElModel">AI 목소리 방식</label>
+      <select id="setElModel"><option value="rich">더 자연스럽게</option><option value="quick">더 빠르게</option></select>
+    </div>
+    <div class="field">
       <label for="setKey">Claude API 키</label>
       <input id="setKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-...">
       <small>AI 대화에 필요해요. 이 기기에만 저장되고, 대화할 때 Anthropic으로만 보내요. 여럿이 쓰는 기기에는 넣지 마세요.</small>
@@ -47,6 +62,11 @@ const extraCss = `
 .call[data-mode="voice"] .chips{display:none}
 .notice{background:var(--surface);border:2px solid var(--sun-ring);border-radius:16px;padding:12px 14px;color:var(--ink);font-size:.95rem;line-height:1.5}
 .keyrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.elvoices{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.elrow{display:flex;align-items:center;gap:8px}
+.elrow label{flex:none;width:3.6em;font-family:var(--font-display);font-size:1rem}
+.elrow select{flex:1;min-width:0}
+.elrow .secondary{flex:none;padding:8px 12px;font-size:.95rem}
 .keyrow .secondary{padding:8px 16px;font-size:1rem}
 .keyrow span{color:var(--ink-soft);font-size:.9rem;flex:1;min-width:10em;overflow-wrap:anywhere}
 `;

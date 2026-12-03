@@ -52,6 +52,138 @@ function fillVoices() {
   $("voiceState").textContent = voice.list.length ? "" : "이 기기에서 한국어 목소리를 찾지 못했어요. 기본 목소리로 말해요.";
 }
 
+/* ================= AI voice (ElevenLabs), used when the guardian has added a key and picked voices ================= */
+const EL = "https://api.elevenlabs.io";
+const EL_MODELS = { rich: "eleven_multilingual_v2", quick: "eleven_flash_v2_5" };
+const ELKEY = "doran.elkey.v1", ELVOICES = "doran.elvoices.v1", ELMODEL = "doran.elmodel.v1";
+const cloud = { key: "", model: "rich", voices: {}, list: [], el: null, unlocked: false, fails: 0, problem: "", clips: new Map() };
+try { cloud.key = localStorage.getItem(ELKEY) || ""; } catch (e) {}
+try { if (localStorage.getItem(ELMODEL) === "quick") cloud.model = "quick"; } catch (e) {}
+try { const v = JSON.parse(localStorage.getItem(ELVOICES) || "{}"); if (v && typeof v === "object") cloud.voices = v; } catch (e) {}
+const cloudOn = (f) => !!(cloud.key && f && cloud.voices[f.id] && cloud.fails < 2);
+const cloudChosen = () => !!cloud.key && FRIENDS.some((f) => cloud.voices[f.id]);
+function saveCloud() {
+  try {
+    if (cloud.key) localStorage.setItem(ELKEY, cloud.key); else localStorage.removeItem(ELKEY);
+    localStorage.setItem(ELMODEL, cloud.model); localStorage.setItem(ELVOICES, JSON.stringify(cloud.voices));
+  } catch (e) {}
+}
+function elProblem(status, body) {
+  const d = body && body.detail, one = d && typeof d === "object" && !Array.isArray(d) ? d : null;
+  const code = one ? String(one.status || "") : "";
+  const msg = typeof d === "string" ? d : one ? String(one.message || "") : Array.isArray(d) && d[0] ? String(d[0].msg || "") : "";
+  if (/quota/i.test(code) || /quota|credits/i.test(msg)) return "이번 달에 쓸 수 있는 양을 다 썼어요";
+  if (/free users|free tier|free plan/i.test(msg) || status === 402) return "지금 요금제에서는 쓸 수 없는 목소리예요";
+  if (/permission/i.test(code + " " + msg)) return "키에 필요한 권한이 없어요";
+  if (status === 401) return "키가 맞지 않아요";
+  if (status === 429) return "요청이 많아요. 잠시 뒤에 다시 해 주세요";
+  return (msg || `오류 ${status}`).slice(0, 140);
+}
+async function elCall(path, init, key, signal) {
+  let res;
+  try { res = await fetch(EL + path, { ...init, headers: { "xi-api-key": key, ...(init.headers || {}) }, signal }); }
+  catch (e) { throw new Error(e && e.name === "AbortError" ? "응답이 너무 늦어요" : "인터넷 연결을 확인해 주세요"); }
+  if (!res.ok) { let body = null; try { body = await res.json(); } catch (e) {} throw new Error(elProblem(res.status, body)); }
+  return res;
+}
+// One spoken line as a playable address. Shared, so a line fetched ahead of time (the greeting) is not paid for twice.
+function clip(voiceId, text, key, model) {
+  const id = [voiceId, model, text].join("|");
+  let p = cloud.clips.get(id);
+  if (p) return p;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+  p = elCall(`/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+    { method: "POST", headers: { "content-type": "application/json", accept: "audio/mpeg" }, body: JSON.stringify({ text, model_id: EL_MODELS[model] }) }, key, ctl.signal)
+    .then((res) => res.blob()).then((b) => URL.createObjectURL(b)).finally(() => clearTimeout(timer));
+  p.catch(() => cloud.clips.delete(id));
+  cloud.clips.set(id, p);
+  if (cloud.clips.size > 40) {
+    const [old, op] = cloud.clips.entries().next().value;
+    cloud.clips.delete(old); op.then((u) => URL.revokeObjectURL(u)).catch(() => {});
+  }
+  return p;
+}
+function audioEl() {
+  if (!cloud.el) { cloud.el = new Audio(); cloud.el.preload = "auto"; cloud.el.setAttribute("playsinline", ""); }
+  return cloud.el;
+}
+// Phones only let a page start sound from a tap. A blink of silence played inside a tap opens the door for the lines that arrive later.
+const SILENCE = (() => {
+  const n = 400, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true); b.fill(128, 44);
+  let t = ""; for (const x of b) t += String.fromCharCode(x);
+  return "data:audio/wav;base64," + btoa(t);
+})();
+function unlockAudio() {
+  const el = audioEl();
+  if (cloud.unlocked || !el.paused) return;
+  try { el.muted = false; el.src = SILENCE; const p = el.play(); if (p && p.then) p.then(() => { cloud.unlocked = true; }).catch(() => {}); } catch (e) {}
+}
+// If an AI line fails mid-call the device voice takes over, and on an iPhone that voice too must first be used inside a tap.
+function primeDeviceVoice() {
+  try { if (!voice.synth) return; const u = new SpeechSynthesisUtterance(" "); u.volume = 0; voice.synth.speak(u); } catch (e) {}
+}
+function elNote(t) { $("elState").textContent = t; }
+function elLabel(v) {
+  const l = v.labels || {}, bits = [l.language, l.accent, l.gender, l.age].filter(Boolean).join(", ");
+  return v.name + (bits ? ` (${bits})` : "");
+}
+const elKorean = (v) => /korean|한국|"ko"/i.test(JSON.stringify([v.labels || {}, v.verified_languages || [], v.name || ""])) ? 1 : 0;
+function elSuggest(list) {
+  const g = (v) => String((v.labels || {}).gender || "").toLowerCase();
+  const fem = list.filter((v) => g(v) === "female"), mal = list.filter((v) => g(v) === "male");
+  const a = fem[0] || list[0], b = fem[1] || list.find((v) => v !== a) || a, c = mal[0] || list.find((v) => v !== a && v !== b) || a;
+  return { mari: a ? a.voice_id : "", songi: b ? b.voice_id : "", parang: c ? c.voice_id : "" };
+}
+async function elListVoices(key) {
+  const all = []; let token = "";
+  for (let page = 0; page < 3; page++) {
+    const res = await elCall(`/v2/voices?page_size=100${token ? "&next_page_token=" + encodeURIComponent(token) : ""}`, { method: "GET" }, key);
+    const j = await res.json();
+    for (const v of j.voices || []) if (v && v.voice_id && v.name) all.push(v);
+    if (!j.has_more || !j.next_page_token) break;
+    token = j.next_page_token;
+  }
+  return all.sort((a, b) => elKorean(b) - elKorean(a));
+}
+function fillElVoices(want) {
+  $("elVoices").hidden = !cloud.list.length;
+  for (const f of FRIENDS) {
+    const sel = $("elVoice_" + f.id), keep = want ? want[f.id] || "" : sel.value;
+    sel.textContent = "";
+    const add = (value, label) => { const o = document.createElement("option"); o.value = value; o.textContent = label; sel.append(o); };
+    add("", "기기 목소리 쓰기");
+    for (const v of cloud.list) add(v.voice_id, elLabel(v));
+    sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "";
+  }
+}
+async function loadElVoices() {
+  const key = $("setElKey").value.trim();
+  if (!key) { elNote("키를 먼저 넣어 주세요."); return; }
+  unlockAudio();
+  $("btnLoadVoices").disabled = true; elNote("목소리를 불러오는 중이에요.");
+  try {
+    cloud.list = await elListVoices(key);
+    const have = FRIENDS.some((f) => cloud.voices[f.id]);
+    fillElVoices(have ? cloud.voices : elSuggest(cloud.list));
+    elNote(cloud.list.length ? `목소리 ${cloud.list.length}개를 찾았어요. 친구마다 고르고 들어 보세요.` : "이 계정에 쓸 수 있는 목소리가 없어요. ElevenLabs에서 목소리를 먼저 추가해 주세요.");
+  } catch (e) { elNote(String((e && e.message) || e) + "."); }
+  $("btnLoadVoices").disabled = false;
+}
+async function tryElVoice(f) {
+  const key = $("setElKey").value.trim(), id = $("elVoice_" + f.id).value;
+  if (!id || !key) { tryVoice(); return; }
+  unlockAudio();
+  elNote("목소리를 만드는 중이에요.");
+  try {
+    const url = await clip(id, `안녕! 나는 ${f.name}야. 오늘은 뭐 하고 놀았어?`, key, $("setElModel").value === "quick" ? "quick" : "rich");
+    const el = audioEl(); el.muted = false; el.src = url; await el.play();
+    elNote("");
+  } catch (e) { elNote(String((e && e.message) || e) + "."); }
+}
+
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 const ear = { ok: !!SR, off: false, rec: null, active: false, heard: "", autoBlocked: false, unblocked: false, silent: 0, manual: false, end: null, quietId: 0, waitId: 0, forceId: 0 };
 const canHear = () => ear.ok && !ear.off;
@@ -109,14 +241,21 @@ function stopSpeaking() {
   try { if (voice.synth) voice.synth.cancel(); } catch (e) {}
   if (cur) cur();
 }
-function say(text, face) {
-  if (voice.current) stopSpeaking();
-  abortListening();
+function present(text, face) {
   setCaption(text);
   const tl = buildTimeline(text);
   lip.begin(tl);
   if (call.state !== "ending") setState("speaking");
   call.face.setEmotion(face);
+  return tl;
+}
+function say(text, face) {
+  if (voice.current) stopSpeaking();
+  abortListening();
+  return !voice.muted && cloudOn(call.friend) ? sayCloud(text, face, call.friend) : sayDevice(text, face);
+}
+function sayDevice(text, face) {
+  const tl = present(text, face);
   return new Promise((resolve) => {
     let done = false, timer = 0;
     const finish = () => {
@@ -144,6 +283,58 @@ function say(text, face) {
         renderStatus(); silent();
       }, 6000);
     } catch (e) { voice.fail++; silent(); }
+  });
+}
+// The AI voice: fetch the line first (the friend keeps "thinking"), then show the words and move the mouth along with the sound.
+async function sayCloud(text, face, f) {
+  const tok = call.token, was = call.state;
+  let cancelled = false, url = "";
+  const cancel = () => { cancelled = true; };
+  voice.current = cancel;
+  try { url = await clip(cloud.voices[f.id], text, cloud.key, cloud.model); }
+  catch (e) { if (!cancelled) { cloud.fails++; cloud.problem = String((e && e.message) || e).slice(0, 140); renderStatus(); } }
+  if (voice.current === cancel) voice.current = null;
+  if (cancelled || tok !== call.token || call.state !== was) return;
+  if (!url) return sayDevice(text, face);
+  const tl = present(text, face);
+  return new Promise((resolve) => {
+    const el = audioEl();
+    let done = false, started = false, guard = 0, raf = 0;
+    const clean = () => { clearTimeout(guard); cancelAnimationFrame(raf); el.onplaying = el.onended = el.onerror = null; };
+    const finish = () => {
+      if (done) return; done = true; clean();
+      try { el.pause(); } catch (e) {}
+      if (voice.current === finish) voice.current = null;
+      lip.stop(); revealCaption(text.length); resolve();
+    };
+    const giveUp = (why) => { // the line would not play: say it with the device voice instead
+      if (done || started) return; done = true; clean();
+      try { el.pause(); } catch (e) {}
+      cloud.fails++; cloud.problem = why; renderStatus();
+      if (voice.current === finish) voice.current = null;
+      sayDevice(text, face).then(resolve);
+    };
+    voice.current = finish;
+    const follow = () => {
+      if (done) return;
+      const d = el.duration;
+      if (d > 0 && isFinite(d)) lip.sync((el.currentTime / d) * tl.total);
+      raf = requestAnimationFrame(follow);
+    };
+    el.onplaying = () => {
+      if (started) return; started = true;
+      cloud.unlocked = true; cloud.fails = 0;
+      if (cloud.problem) { cloud.problem = ""; renderStatus(); }
+      lip.start(); clearTimeout(guard);
+      const d = el.duration;
+      guard = setTimeout(finish, (d > 0 && isFinite(d) ? d * 1000 : tl.total * 2) + 4000);
+      follow();
+    };
+    el.onended = finish;
+    el.onerror = () => { if (started) finish(); else giveUp("소리를 틀지 못했어요"); };
+    guard = setTimeout(() => giveUp("소리가 시작되지 않았어요"), 6000);
+    try { el.muted = voice.muted; el.src = url; const p = el.play(); if (p && p.catch) p.catch(() => giveUp("브라우저가 소리를 막았어요")); }
+    catch (e) { giveUp("소리를 틀지 못했어요"); }
   });
 }
 // After the friend stops talking: wait for the yellow button, or listen by itself if the guardian chose that.
@@ -425,6 +616,11 @@ function openRing(f) {
   ringFace = new Face($("ringPortrait").firstElementChild, f.cfg);
   $("ringName").textContent = f.name;
   show("scrRing"); ringStart();
+  cloud.fails = 0;
+  if (cloudOn(f) && !voice.muted) { // this tap opens the sound door, and the greeting is fetched while the phone rings
+    unlockAudio();
+    clip(cloud.voices[f.id], f.greet(callName()), cloud.key, cloud.model).catch(() => {});
+  }
 }
 function startCall(f) {
   ringStop(); ringFace = null; $("ringPortrait").textContent = "";
@@ -456,7 +652,8 @@ function startCall(f) {
   call.rules = buildRules(f, greeting);
   call.log.push({ who: "friend", text: greeting });
   const tok = call.token;
-  say(greeting, "happy").then(() => afterSpeak(tok)); // spoken inside the tap, which is what unlocks sound on phones
+  if (cloudOn(f) && !voice.muted) { unlockAudio(); primeDeviceVoice(); setState("thinking"); call.face.setEmotion("happy"); }
+  say(greeting, "happy").then(() => afterSpeak(tok)); // started inside the tap, which is what unlocks sound on phones
 }
 async function farewell() {
   const th = theme();
@@ -530,7 +727,9 @@ function renderStatus() {
   row("AI 대화", brain.api && !brain.off ? (brain.problem ? `켜짐. 다만 지난 통화에서 연결에 문제가 있었어요. (${problemText(brain.problem)})` : "켜짐. 아이 말에 맞춰 대답해요.")
     : brain.key ? "꺼짐. API 키가 맞지 않아요. 보호자 설정에서 확인해 주세요."
     : "꺼짐. 준비된 말만 해요. 보호자 설정에서 API 키를 넣어 주세요.");
-  row("목소리", voice.synth && voice.fail < 3 ? "켜짐. 기기 목소리로 말해요. 소리가 안 나면 무음 모드와 음량을 확인해 주세요." : "꺼짐. 이 브라우저는 소리를 못 내요. 말풍선으로 보여 줘요.");
+  row("목소리", cloudChosen() ? (cloud.problem ? `AI 목소리에 문제가 있어서 기기 목소리로 말했어요. (${cloud.problem})` : "켜짐. AI 목소리로 말해요.")
+    : cloud.key ? "AI 목소리 키는 있는데 목소리를 아직 못 골랐어요. 보호자 설정에서 목소리 불러오기를 눌러 주세요."
+    : voice.synth && voice.fail < 3 ? "켜짐. 기기 목소리로 말해요. 소리가 안 나면 무음 모드와 음량을 확인해 주세요." : "꺼짐. 이 브라우저는 소리를 못 내요. 말풍선으로 보여 줘요.");
   row("마이크", canHear() ? (handsFree ? "켜짐. 친구 말이 끝나면 그냥 말하면 돼요." : "켜짐. 노란 버튼을 누르고 말하면 돼요.") : "꺼짐. 이 브라우저는 말을 못 들어요. 안드로이드는 크롬, 아이폰은 사파리로 열어 주세요.");
 }
 function problemText(detail) {
@@ -551,6 +750,8 @@ function openSettings() {
   $("setMemo").value = settings.memo; $("setMinutes").value = String(settings.minutes);
   $("setKey").value = brain.key; $("setSpeed").value = brain.speed; $("setTalk").value = handsFree ? "auto" : "tap"; keyNote("");
   $("setVoice").dataset.want = voice.pick; fillVoices(); delete $("setVoice").dataset.want;
+  $("setElKey").value = cloud.key; $("setElModel").value = cloud.model; fillElVoices(cloud.voices);
+  elNote(cloudChosen() && !cloud.list.length ? "AI 목소리가 켜져 있어요. 바꾸려면 목소리 불러오기를 눌러 주세요." : "");
   for (const b of $("themePicks").children) b.setAttribute("aria-pressed", String(b.dataset.id === settings.theme));
   show("scrSettings");
 }
@@ -593,11 +794,22 @@ function init() {
     try { if (voice.synth) voice.synth.cancel(); if (voice.pick) localStorage.setItem(VOICESTORE, voice.pick); else localStorage.removeItem(VOICESTORE); } catch (e) {}
     try { localStorage.setItem(TALKSTORE, handsFree ? "auto" : "tap"); } catch (e) {}
     makeBrain();
+    cloud.key = $("setElKey").value.trim(); cloud.model = $("setElModel").value === "quick" ? "quick" : "rich";
+    if (!cloud.key) cloud.voices = {};
+    else if (cloud.list.length) for (const f of FRIENDS) cloud.voices[f.id] = $("elVoice_" + f.id).value;
+    cloud.fails = 0; cloud.problem = ""; saveCloud();
+    if (cloud.key && !cloudChosen() && !cloud.list.length) { // a key was saved without picking voices: pick some so the AI voice is on
+      const ek = cloud.key;
+      elListVoices(ek).then((list) => { if (cloud.key !== ek) return; cloud.list = list; cloud.voices = elSuggest(list); saveCloud(); renderStatus(); })
+        .catch((e) => { if (cloud.key === ek) { cloud.problem = String((e && e.message) || e); renderStatus(); } });
+    }
     renderHome(); renderStatus(); show("scrHome");
     const k = brain.key;
     if (k && window.DoranBrain) window.DoranBrain.checkKey(k, brain.speed).then((kind) => { if (kind === "auth" && brain.key === k) { brain.off = true; renderStatus(); } });
   });
   $("btnTryVoice").addEventListener("click", tryVoice);
+  $("btnLoadVoices").addEventListener("click", loadElVoices);
+  for (const f of FRIENDS) $("elTry_" + f.id).addEventListener("click", () => tryElVoice(f));
   $("btnTestKey").addEventListener("click", async () => {
     const k = $("setKey").value.trim();
     if (!k) { keyNote("empty"); return; }
@@ -630,6 +842,7 @@ function init() {
     $("soundWave").setAttribute("visibility", voice.muted ? "hidden" : "visible");
     $("soundX").setAttribute("visibility", voice.muted ? "visible" : "hidden");
     if (voice.muted) { try { if (voice.synth) voice.synth.cancel(); } catch (e) {} }
+    if (cloud.el) cloud.el.muted = voice.muted;
   });
   $("btnAgain").addEventListener("click", () => { if (call.friend) openRing(call.friend); });
   $("btnHome").addEventListener("click", () => show("scrHome"));
