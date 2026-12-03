@@ -1,0 +1,13 @@
+{
+  "name": "doran-call",
+  "version": "1.0.0",
+  "private": true,
+  "description": "도란도란 전화: 아이가 이야기 속 친구와 말로 통화하는 웹페이지",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "esbuild": "^0.28.2"
+  }
+}

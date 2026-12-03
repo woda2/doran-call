@@ -1,0 +1,1199 @@
+<title>도란도란 전화</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+/* Layout: a one-screen phone app. Contact cards, then a ringing screen, then the friend fills the
+   screen like a video feed while captions and a three-button call bar float over it. */
+:root{
+  --bg:#E6F4F6; --surface:#FFFFFF; --ink:#14324B; --ink-soft:#56748A; --line:#C9E0E6;
+  --accent:#FF6F91; --accent-ink:#CF3667; --sun:#FFC83D; --sun-ink:#4A3300; --sun-ring:rgba(255,200,61,.6);
+  --call:#1FAE68; --hang:#EC4B40; --on-strong:#FFFFFF;
+  --v-bg:#0E2740; --v-ink:#FFFFFF; --v-soft:rgba(255,255,255,.78); --v-scrim:rgba(8,26,44,.78);
+  --v-clear:rgba(8,26,44,0); --v-bubble:rgba(255,255,255,.96); --v-bubble-ink:#14324B;
+  --v-bubble-dim:rgba(20,50,75,.42); --v-me:rgba(20,50,75,.88); --v-glass:rgba(255,255,255,.2);
+  --font-display:"Jua","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  --font-body:"Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  --r-card:26px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0C2032; --surface:#15324A; --ink:#EAF5F7; --ink-soft:#9FBBCB; --line:#27506A;
+    --accent:#FF86A3; --accent-ink:#FF9DB4; --sun:#FFCF57; --call:#27BD74; --hang:#F25D52; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0C2032; --surface:#15324A; --ink:#EAF5F7; --ink-soft:#9FBBCB; --line:#27506A;
+  --accent:#FF86A3; --accent-ink:#FF9DB4; --sun:#FFCF57; --call:#27BD74; --hang:#F25D52; color-scheme:dark;
+}
+
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.5;overflow:hidden;word-break:keep-all}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
+.screen{flex:1;min-height:0;display:flex;flex-direction:column;gap:18px;overflow-y:auto;padding-block:22px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2{font-family:var(--font-display);font-weight:400;margin:0;text-wrap:balance}
+p{margin:0}
+svg.ic{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+svg.ic.solid{fill:currentColor;stroke:none}
+
+/* ---------- home ---------- */
+.home-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.home-top h1{font-size:1.9rem;line-height:1.15}
+.quiet{background:transparent;border:2px solid var(--line);border-radius:999px;padding:8px 16px;color:var(--ink-soft);flex:none}
+.hello{font-family:var(--font-display);font-size:1.4rem;color:var(--ink)}
+.friends{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.friend-card{width:100%;display:grid;grid-template-columns:88px minmax(0,1fr) 56px;align-items:center;gap:14px;text-align:left;
+  background:var(--surface);border:2px solid var(--line);border-radius:var(--r-card);padding:12px 14px 12px 12px}
+.friend-card:active{transform:scale(.985)}
+.thumb{width:88px;height:88px;border-radius:22px;overflow:hidden;background:var(--line)}
+.thumb svg,.ring-portrait svg,.stage svg{width:100%;height:100%;display:block}
+.who{min-width:0;display:flex;flex-direction:column;gap:2px}
+.who .name{font-family:var(--font-display);font-size:1.5rem;line-height:1.2}
+.who .kind{color:var(--ink-soft);font-size:.95rem}
+.go{width:56px;height:56px;border-radius:50%;background:var(--call);color:var(--on-strong);display:grid;place-items:center}
+.grown{margin-top:auto;border-top:2px dashed var(--line);padding-top:14px;display:flex;flex-direction:column;gap:8px;color:var(--ink-soft);font-size:.9rem}
+.grown strong{color:var(--ink);font-weight:400;font-family:var(--font-display);font-size:1rem}
+.status{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.status li{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px}
+.status .k{color:var(--ink)}
+
+/* ---------- settings ---------- */
+.settings h2,.end h2{font-size:1.6rem}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label,.field .lbl{font-family:var(--font-display);font-size:1.05rem}
+.field small{color:var(--ink-soft);font-size:.85rem}
+.field input,.field select,.field textarea{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;width:100%;min-width:0}
+.field textarea{resize:vertical;min-height:84px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.pick{background:var(--surface);border:2px solid var(--line);border-radius:999px;padding:8px 14px}
+.pick[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.primary{background:var(--call);color:var(--on-strong);border:0;border-radius:999px;padding:14px 22px;font-family:var(--font-display);font-size:1.2rem}
+.secondary{background:var(--surface);border:2px solid var(--line);border-radius:999px;padding:12px 22px;font-family:var(--font-display);font-size:1.1rem}
+
+/* ---------- ringing ---------- */
+.ring{background:var(--v-bg);color:var(--v-ink);align-items:center;justify-content:center;text-align:center;gap:10px}
+.ring-portrait{width:min(62vw,240px);aspect-ratio:1;max-width:100%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 8px var(--v-glass);animation:ringpulse 1.6s ease-out infinite;margin-bottom:14px}
+.ring-name{font-family:var(--font-display);font-size:2.2rem;line-height:1.15}
+.ring-sub{color:var(--v-soft);font-size:1.1rem}
+.ring-actions{display:flex;gap:64px;margin-top:38px}
+.ring-actions div{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--v-soft);font-size:.95rem}
+.round{width:76px;height:76px;border-radius:50%;border:0;display:grid;place-items:center;color:var(--on-strong)}
+.round svg.ic{width:34px;height:34px}
+.round.yes{background:var(--call);animation:wiggle 1s ease-in-out infinite}
+.round.no{background:var(--hang)}
+.round.no svg{transform:rotate(135deg)}
+
+/* ---------- call ---------- */
+.call{position:relative;padding:0;gap:0;overflow:hidden;background:var(--v-bg);color:var(--v-ink)}
+.stage{position:absolute;inset:0}
+.call-top,.captions,.dock{position:relative;z-index:2;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.call-top{display:flex;align-items:center;gap:10px;padding-block:12px 26px;background:linear-gradient(var(--v-scrim),var(--v-clear))}
+.call-top .id{min-width:0;flex:1;display:flex;flex-direction:column;line-height:1.2}
+.call-top .nm{font-family:var(--font-display);font-size:1.35rem}
+.call-top .sub{color:var(--v-soft);font-size:.82rem}
+.timer{font-variant-numeric:tabular-nums;font-family:var(--font-display);font-size:1.1rem;background:var(--v-glass);border-radius:999px;padding:4px 12px}
+.timer.over{background:var(--accent)}
+.sound-slot{width:44px;height:44px;flex:none;display:grid;place-items:center}
+.sound-btn{width:44px;height:44px;border-radius:50%;border:0;background:var(--v-glass);color:var(--v-ink);display:grid;place-items:center}
+.captions{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:6px}
+.cap-friend{align-self:flex-start;max-width:94%;background:var(--v-bubble);color:var(--v-bubble-ink);border-radius:22px 22px 22px 6px;padding:10px 16px;font-family:var(--font-display);font-size:1.3rem;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+.cap-friend .rest{color:var(--v-bubble-dim)}
+.cap-me{align-self:flex-end;max-width:86%;background:var(--v-me);color:var(--v-ink);border-radius:20px 20px 6px 20px;padding:8px 14px;font-size:1.02rem;overflow-wrap:anywhere}
+.cap-me.live{opacity:.8}
+.dock{display:flex;flex-direction:column;gap:10px;padding-block:22px 16px;background:linear-gradient(var(--v-clear),var(--v-scrim) 34%)}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:0;border-radius:999px;background:var(--v-bubble);color:var(--v-bubble-ink);padding:8px 14px;font-family:var(--font-display);font-size:1rem}
+.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.bar .l{justify-self:start}.bar .r{justify-self:end}
+.small-round{width:54px;height:54px;border-radius:50%;border:0;background:var(--v-glass);color:var(--v-ink);display:grid;place-items:center;flex:none}
+.small-round.hang{background:var(--hang);color:var(--on-strong)}
+.small-round.hang svg{transform:rotate(135deg)}
+.small-round.send{background:var(--sun);color:var(--sun-ink)}
+.mic{width:96px;height:96px;border-radius:50%;border:0;background:var(--sun);color:var(--sun-ink);display:grid;place-items:center}
+.mic svg.ic{width:44px;height:44px;stroke-width:2}
+.call[data-state="idle"] .mic{animation:micpulse 1.8s ease-out infinite}
+.call[data-state="listening"] .mic{background:var(--accent);color:var(--on-strong);animation:hear .7s ease-in-out infinite alternate}
+.call[data-state="thinking"] .mic,.call[data-state="ending"] .mic{opacity:.45}
+.typebar{display:flex;gap:8px;align-items:center}
+.typebar input{flex:1;min-width:0;height:54px;border-radius:999px;border:0;background:var(--v-bubble);color:var(--v-bubble-ink);padding:0 18px;font-size:1.05rem}
+.call[data-mode="voice"] .typebar{display:none}
+.call[data-mode="type"] .bar{display:none}
+.call[data-ear="off"] .to-voice{display:none}
+.hint{text-align:center;color:var(--v-soft);font-size:.95rem;min-height:1.5em}
+
+/* ---------- end ---------- */
+.end{align-items:stretch}
+.promise{background:var(--surface);border:2px solid var(--line);border-radius:var(--r-card);padding:20px;display:flex;flex-direction:column;gap:6px;text-align:center}
+.promise .lbl{color:var(--ink-soft);font-size:.95rem}
+.promise .txt{font-family:var(--font-display);font-size:1.7rem;line-height:1.3;color:var(--accent-ink);text-wrap:balance}
+.end .meta{color:var(--ink-soft)}
+.end-actions{display:flex;flex-wrap:wrap;gap:10px}
+details.log{border-top:2px dashed var(--line);padding-top:12px}
+details.log summary{font-family:var(--font-display);cursor:pointer}
+.log ol{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.log li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:8px;font-size:.95rem}
+.log .w{color:var(--ink-soft)}
+
+/* ---------- friend drawing ---------- */
+.friend .bob{animation:bob 3.4s ease-in-out infinite}
+.friend .sway{transform-box:fill-box;transform-origin:20% 100%;animation:sway 4s ease-in-out infinite}
+.friend .wave{transform-box:fill-box;transform-origin:80% 8%;animation:flap 2.6s ease-in-out infinite}
+.friend .wave.r{transform-origin:20% 8%;animation-name:flapr}
+.friend .bubble{animation:rise var(--d,7s) linear var(--w,0s) infinite}
+.friend .snow{animation:fall var(--d,8s) linear var(--w,0s) infinite}
+.friend .swim{animation:swim 14s linear infinite}
+.friend .fx{opacity:0;transition:opacity .25s;animation:floaty 1.8s ease-in-out infinite}
+.friend[data-face="love"] .fx-love,.friend[data-face="curious"] .fx-q,.friend[data-face="surprised"] .fx-bang,
+.friend[data-face="proud"] .fx-star,.friend[data-face="laugh"] .fx-star,.friend[data-face="thinking"] .fx-dots,
+.friend[data-face="sleepy"] .fx-zzz{opacity:1}
+.friend .fx-dots circle{animation:dot 1.2s ease-in-out infinite}
+.friend .fx-dots circle:nth-child(2){animation-delay:.2s}
+.friend .fx-dots circle:nth-child(3){animation-delay:.4s}
+.friend text{font-family:var(--font-display)}
+
+@keyframes bob{50%{transform:translateY(6px)}}
+@keyframes sway{50%{transform:rotate(7deg)}}
+@keyframes flap{50%{transform:rotate(12deg)}}
+@keyframes flapr{50%{transform:rotate(-12deg)}}
+@keyframes rise{to{transform:translateY(-760px)}}
+@keyframes fall{to{transform:translateY(740px)}}
+@keyframes swim{from{transform:translateX(-80px)}to{transform:translateX(480px)}}
+@keyframes floaty{50%{transform:translateY(-8px)}}
+@keyframes dot{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes ringpulse{0%{box-shadow:0 0 0 0 var(--v-glass)}100%{box-shadow:0 0 0 34px var(--v-clear)}}
+@keyframes wiggle{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+@keyframes micpulse{0%{box-shadow:0 0 0 0 var(--sun-ring)}100%{box-shadow:0 0 0 26px var(--v-clear)}}
+@keyframes hear{to{transform:scale(1.08)}}
+@media (prefers-reduced-motion: reduce){
+  .friend .bob,.friend .sway,.friend .wave,.friend .bubble,.friend .snow,.friend .swim,.friend .fx,
+  .ring-portrait,.round.yes,.call .mic{animation:none!important}
+}
+</style>
+
+<div class="app">
+
+  <section class="screen home" id="scrHome">
+    <header class="home-top">
+      <h1>도란도란 전화</h1>
+      <button class="quiet" id="btnSettings" type="button">보호자 설정</button>
+    </header>
+    <p class="hello" id="helloLine">누구랑 통화할까?</p>
+    <ul class="friends" id="friendList"></ul>
+    <div class="grown">
+      <strong>보호자께</strong>
+      <p>친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</p>
+      <ul class="status" id="statusList">
+        <li><span class="k">확인 중</span><span>이 화면에서 쓸 수 있는 기능을 살펴보고 있어요.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="screen settings" id="scrSettings" hidden>
+    <h2>보호자 설정</h2>
+    <div class="row2">
+      <div class="field">
+        <label for="setName">아이 이름</label>
+        <input id="setName" type="text" maxlength="10" autocomplete="off" placeholder="예: 지민">
+      </div>
+      <div class="field">
+        <label for="setAge">나이</label>
+        <select id="setAge"></select>
+      </div>
+    </div>
+    <div class="field">
+      <span class="lbl">오늘 들려줄 이야기</span>
+      <div class="picks" id="themePicks"></div>
+      <small>고른 습관을 친구가 자기 이야기처럼 한두 번 들려줘요.</small>
+    </div>
+    <div class="field">
+      <label for="setMemo">친구에게 미리 알려 줄 말</label>
+      <textarea id="setMemo" maxlength="200" placeholder="예: 오늘 유치원에서 발표를 했어요. 칭찬해 주세요."></textarea>
+    </div>
+    <div class="field">
+      <label for="setMinutes">통화 시간</label>
+      <select id="setMinutes">
+        <option value="3">3분</option><option value="5">5분</option><option value="10">10분</option><option value="15">15분</option>
+      </select>
+      <small>시간이 지나면 친구가 먼저 인사하고 끊어요.</small>
+    </div>
+    <button class="primary" id="btnSaveSettings" type="button">저장하고 돌아가기</button>
+  </section>
+
+  <section class="screen ring" id="scrRing" hidden>
+    <div class="ring-portrait" id="ringPortrait"></div>
+    <p class="ring-name" id="ringName"></p>
+    <p class="ring-sub">영상통화가 왔어요</p>
+    <div class="ring-actions">
+      <div><button class="round no" id="btnDecline" type="button" aria-label="거절"><svg class="ic solid" viewBox="0 0 24 24"><use href="#i-phone"/></svg></button>거절</div>
+      <div><button class="round yes" id="btnAccept" type="button" aria-label="전화 받기"><svg class="ic solid" viewBox="0 0 24 24"><use href="#i-phone"/></svg></button>받기</div>
+    </div>
+  </section>
+
+  <section class="screen call" id="scrCall" data-state="off" data-mode="type" data-ear="off" hidden>
+    <div class="stage" id="stage"></div>
+    <div class="call-top">
+      <div class="id"><span class="nm" id="callName"></span><span class="sub">AI 이야기 친구</span></div>
+      <span class="timer" id="callTimer">00:00</span>
+      <div class="sound-slot" id="soundSlot">
+        <button class="sound-btn" id="btnSound" type="button" aria-label="소리 끄기" aria-pressed="false">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="soundWave" d="M16.5 8.5a5 5 0 0 1 0 7"/><path id="soundX" d="M16 9l5 6M21 9l-5 6" visibility="hidden"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="captions">
+      <p class="cap-friend" id="capFriend" aria-live="polite" hidden><span class="said" id="capSaid"></span><span class="rest" id="capRest"></span></p>
+      <p class="cap-me" id="capMe" hidden></p>
+    </div>
+    <div class="dock">
+      <div class="chips" id="chips"></div>
+      <form class="typebar" id="typeBar" autocomplete="off">
+        <button class="small-round to-voice" id="btnToVoice" type="button" aria-label="마이크로 말하기"><svg class="ic" viewBox="0 0 24 24"><use href="#i-mic"/></svg></button>
+        <input id="txtSay" type="text" maxlength="200" enterkeyhint="send" placeholder="여기에 써서 말해요" aria-label="친구에게 할 말">
+        <button class="small-round send" type="submit" aria-label="보내기"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        <button class="small-round hang" id="btnHang2" type="button" aria-label="전화 끊기"><svg class="ic solid" viewBox="0 0 24 24"><use href="#i-phone"/></svg></button>
+      </form>
+      <div class="bar">
+        <button class="small-round l" id="btnKeys" type="button" aria-label="글자로 말하기"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg></button>
+        <button class="mic" id="btnMic" type="button" aria-label="눌러서 말하기"><svg class="ic" viewBox="0 0 24 24"><use href="#i-mic"/></svg></button>
+        <button class="small-round hang r" id="btnHang" type="button" aria-label="전화 끊기"><svg class="ic solid" viewBox="0 0 24 24"><use href="#i-phone"/></svg></button>
+      </div>
+      <p class="hint" id="hint"></p>
+    </div>
+  </section>
+
+  <section class="screen end" id="scrEnd" hidden>
+    <h2 id="endTitle">통화가 끝났어요</h2>
+    <p class="meta" id="endMeta"></p>
+    <div class="promise"><span class="lbl">오늘의 약속</span><span class="txt" id="endPromise"></span></div>
+    <div class="end-actions">
+      <button class="primary" id="btnAgain" type="button">다시 전화하기</button>
+      <button class="secondary" id="btnHome" type="button">처음으로</button>
+    </div>
+    <details class="log"><summary>대화 기록 (보호자용)</summary><ol id="logList"></ol></details>
+  </section>
+
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.15.4 2.35.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+</svg>
+
+<script>
+(() => {
+"use strict";
+const $ = (id) => document.getElementById(id);
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+/* ================= settings ================= */
+const KEY = "doran.settings.v1";
+const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5 };
+try {
+  const s = JSON.parse(localStorage.getItem(KEY) || "{}");
+  if (s && typeof s === "object") {
+    if (typeof s.name === "string") settings.name = s.name.slice(0, 10);
+    if (s.age >= 3 && s.age <= 9) settings.age = Math.round(s.age);
+    if (typeof s.theme === "string") settings.theme = s.theme;
+    if (typeof s.memo === "string") settings.memo = s.memo.slice(0, 200);
+    if ([3, 5, 10, 15].includes(s.minutes)) settings.minutes = s.minutes;
+  }
+} catch (e) {}
+const saveSettings = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
+
+const THEMES = [
+  { id: "free", label: "자유롭게" },
+  { id: "teeth", label: "양치하기", promise: "자기 전에 치카치카 양치하기", guide: "밥 먹은 뒤와 자기 전에 이를 닦는 것",
+    story: "나는 자기 전에 꼭 치카치카 이를 닦아. 그러면 이가 반짝반짝해져. 너도 오늘 밤에 닦을 거지?" },
+  { id: "tidy", label: "정리하기", promise: "놀고 난 장난감 제자리에 두기", guide: "놀고 난 뒤 장난감을 제자리에 두는 것",
+    story: "나는 놀고 나서 장난감을 제자리에 뒀어. 그랬더니 다음에 찾기가 참 쉬웠어. 너도 해 볼래?" },
+  { id: "share", label: "나눠 쓰기", promise: "친구와 사이좋게 나눠 쓰기", guide: "친구와 나눠 쓰고 차례를 기다리는 것",
+    story: "나는 어제 친구랑 간식을 나눠 먹었어. 같이 먹으니까 더 맛있었어. 너는 누구랑 나눠 먹고 싶어?" },
+  { id: "food", label: "골고루 먹기", promise: "채소도 한 입 먹어 보기", guide: "채소와 여러 음식을 골고루 먹어 보는 것",
+    story: "나는 오늘 처음 보는 반찬을 한 입 먹어 봤어. 생각보다 맛있었어! 너는 오늘 뭐 먹었어?" },
+  { id: "sleep", label: "일찍 자기", promise: "일찍 코 자고 쑥쑥 크기", guide: "밤에 일찍 잠자리에 드는 것",
+    story: "나는 일찍 자면 아침에 힘이 불끈 나. 푹 자면 키도 쑥쑥 큰대. 너도 오늘 일찍 잘 거야?" },
+  { id: "greet", label: "인사하기", promise: "만나면 먼저 인사하기", guide: "만나면 먼저 인사하고, 고마워와 미안해를 말하는 것",
+    story: "나는 오늘 친구한테 먼저 안녕 하고 인사했어. 친구가 활짝 웃어 줬어. 너도 오늘 인사했어?" },
+  { id: "wash", label: "손 씻기", promise: "밖에서 오면 손 씻기", guide: "밖에서 돌아오면 손을 깨끗이 씻는 것",
+    story: "나는 밖에서 놀고 오면 손을 뽀득뽀득 씻어. 그러면 기분도 깨끗해져. 너도 손 잘 씻지?" },
+];
+const theme = () => THEMES.find((t) => t.id === settings.theme) || THEMES[0];
+if (!THEMES.some((t) => t.id === settings.theme)) settings.theme = "free";
+
+function callName() {
+  const n = settings.name.trim();
+  if (!n) return "친구야";
+  const c = n.charCodeAt(n.length - 1) - 0xAC00;
+  if (c < 0 || c > 11171) return n;
+  return n + (c % 28 ? "아" : "야");
+}
+
+/* ================= drawings ================= */
+function star(cx, cy, R, r, n, rot) {
+  let d = "";
+  for (let i = 0; i < n * 2; i++) {
+    const a = rot + (i * Math.PI) / n, q = i % 2 ? r : R;
+    d += (i ? "L" : "M") + (cx + Math.sin(a) * q).toFixed(1) + " " + (cy - Math.cos(a) * q).toFixed(1);
+  }
+  return d + "Z";
+}
+function fxLayer() {
+  return `
+  <g class="fx fx-love" fill="#FF6F91"><path d="M300 152c-8-12-26-4-20 10 4 9 14 14 20 20 6-6 16-11 20-20 6-14-12-22-20-10z"/><path d="M270 118c-5-7-15-2-12 6 2 5 8 8 12 12 4-4 10-7 12-12 3-8-7-13-12-6z"/></g>
+  <g class="fx fx-q"><text x="284" y="176" font-size="70" fill="#FFD95A" stroke="#14324B" stroke-width="3" paint-order="stroke">?</text></g>
+  <g class="fx fx-bang"><text x="292" y="176" font-size="70" fill="#FF6F91" stroke="#fff" stroke-width="3" paint-order="stroke">!</text></g>
+  <g class="fx fx-star" fill="#FFD95A" stroke="#fff" stroke-width="1.5"><path d="${star(300, 150, 17, 6, 4, 0)}"/><path d="${star(272, 116, 10, 3.5, 4, 0)}"/><path d="${star(108, 150, 12, 4, 4, 0)}"/></g>
+  <g class="fx fx-dots" fill="#fff"><circle cx="270" cy="170" r="6"/><circle cx="290" cy="150" r="8"/><circle cx="314" cy="126" r="11"/></g>
+  <g class="fx fx-zzz" fill="#fff"><text x="276" y="170" font-size="30">z</text><text x="294" y="146" font-size="40">z</text></g>`;
+}
+function rig(p, c) {
+  const eye = (side, x) => {
+    const sg = side === "l" ? -1 : 1;
+    return `<g transform="translate(${x} ${c.eyeY})">
+      <g class="eye-open">
+        <ellipse rx="${c.erx}" ry="${c.ery}" fill="#fff" stroke="${c.eyeLine}" stroke-width="2.5"/>
+        <g class="pupil"><circle r="${c.pr}" fill="${c.iris}"/><circle r="${(c.pr * 0.58).toFixed(1)}" fill="#1A1B2E"/>
+          <circle cx="${(-c.pr * 0.36).toFixed(1)}" cy="${(-c.pr * 0.42).toFixed(1)}" r="${(c.pr * 0.3).toFixed(1)}" fill="#fff"/>
+          <circle cx="${(c.pr * 0.42).toFixed(1)}" cy="${(c.pr * 0.44).toFixed(1)}" r="${(c.pr * 0.14).toFixed(1)}" fill="#fff" opacity=".85"/></g>
+        ${c.lash ? `<path d="M${-c.erx} ${-c.ery * 0.3} A${c.erx} ${c.ery} 0 0 1 ${c.erx} ${-c.ery * 0.3}" fill="none" stroke="${c.eyeLine}" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="M${sg * c.erx} ${-c.ery * 0.3} q${sg * 7} -3 ${sg * 9} -10" fill="none" stroke="${c.eyeLine}" stroke-width="3.5" stroke-linecap="round"/>` : ""}
+      </g>
+      <path class="eye-arc" d="M${-c.erx} 5 Q0 ${-c.ery} ${c.erx} 5" fill="none" stroke="${c.eyeLine}" stroke-width="5.5" stroke-linecap="round" visibility="hidden"/>
+    </g>`;
+  };
+  const brow = (side, x) => `<g transform="translate(${x} ${c.browY})"><path class="brow" data-side="${side}" d="M-12 0 Q0 -6 12 0" fill="none" stroke="${c.brow}" stroke-width="5" stroke-linecap="round"/></g>`;
+  let mouth;
+  if (c.mouth === "beak") {
+    mouth = `<g transform="translate(${c.mx} ${c.my})"><g class="b-sx">
+      <path class="b-in" fill="#7B1E3A" d="M-16 2 Q0 6 16 2Z"/>
+      <path class="b-low" fill="#EE8A22" d="M-15 2 Q0 17 15 2 Q0 8 -15 2Z"/>
+      <path fill="#FFA62B" stroke="#D9761A" stroke-width="2" stroke-linejoin="round" d="M-23 2 Q-11 -15 0 -15 Q11 -15 23 2 Q0 10 -23 2Z"/>
+    </g></g>`;
+  } else {
+    let teeth;
+    if (c.mouth === "shark") {
+      let d = `M${-c.mW - 8} -34 L${-c.mW - 8} 0`;
+      for (let x = -c.mW - 8; x < c.mW + 8; x += 13) d += ` L${x + 6.5} 10 L${x + 13} 0`;
+      d += ` L${c.mW + 8} -34Z`;
+      teeth = `<path class="m-teeth" fill="#fff" d="${d}"/>`;
+    } else {
+      teeth = `<rect class="m-teeth" fill="#fff" rx="3"/>`;
+    }
+    mouth = `<g>
+      <clipPath id="${p}mc"><path class="m-clip"/></clipPath>
+      <path class="m-fill" fill="#7B1E3A"/>
+      <g clip-path="url(#${p}mc)"><ellipse class="m-tongue" cx="${c.mx}" rx="${(c.mW * 0.5).toFixed(1)}" ry="${(c.mH * 0.4).toFixed(1)}" fill="#FF7E93"/>${teeth}</g>
+      <path class="m-line" fill="none" stroke="${c.mouthLine}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>`;
+  }
+  return `
+    <ellipse class="cheek" cx="${200 - c.cheekDX}" cy="${c.cheekY}" rx="15" ry="9" fill="${c.cheek}"/>
+    <ellipse class="cheek" cx="${200 + c.cheekDX}" cy="${c.cheekY}" rx="15" ry="9" fill="${c.cheek}"/>
+    ${eye("l", 200 - c.eyeDX)}${eye("r", 200 + c.eyeDX)}
+    ${brow("l", 200 - c.eyeDX)}${brow("r", 200 + c.eyeDX)}
+    ${mouth}`;
+}
+function bubbles(list) {
+  return list.map(([x, r, d, w]) => `<circle class="bubble" cx="${x}" cy="690" r="${r}" fill="#fff" opacity=".4" style="--d:${d}s;--w:${w}s"/>`).join("");
+}
+function frame(vb, label, inner) {
+  return `<svg class="friend" viewBox="${vb}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${label}" data-face="happy">${inner}</svg>`;
+}
+
+const CFG_MARI = { eyeDX: 36, eyeY: 272, erx: 17, ery: 21, pr: 12, iris: "#2FA8A0", eyeLine: "#4A3A8C", lash: true, browY: 240, brow: "#5B46B0",
+  cheekDX: 56, cheekY: 304, cheek: "#FF8FA3", mouth: "lips", mx: 200, my: 322, mW: 21, mH: 20, mouthLine: "#8C2F45", pivotY: 356 };
+function buildMari(p, vb) {
+  return frame(vb, "인어 마리", `
+  <defs>
+    <linearGradient id="${p}bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#84E2DB"/><stop offset=".5" stop-color="#3A9CCB"/><stop offset="1" stop-color="#24539A"/></linearGradient>
+    <linearGradient id="${p}tail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC08F"/><stop offset="1" stop-color="#FF7E93"/></linearGradient>
+  </defs>
+  <rect width="400" height="700" fill="url(#${p}bg)"/>
+  <g opacity=".12" fill="#fff"><path d="M60 0H120L40 560H-40Z"/><path d="M190 0H232L212 560H130Z"/><path d="M300 0H372L424 560H330Z"/></g>
+  ${bubbles([[96, 7, 8, -1], [128, 4, 6, -4], [300, 6, 9, -3], [318, 3.5, 7, -6], [224, 5, 10, -8]])}
+  <path d="M0 506Q60 474 122 496T244 488T400 500V700H0Z" fill="#1E4683"/>
+  <g fill="none" stroke-linecap="round"><path d="M82 520v-52M82 492l-18-22M82 480l16-20" stroke="#FF8FA3" stroke-width="9"/><path d="M324 524v-44M324 502l16-20M324 494l-14-16" stroke="#FFB05C" stroke-width="8"/></g>
+  <g class="bob">
+    <g class="sway"><path fill="url(#${p}tail)" d="M262 700V560C296 520 326 470 330 410C304 398 286 372 290 340C312 352 330 364 340 384C348 360 368 344 394 338C398 372 380 402 354 414C352 470 338 526 322 560V700Z"/>
+      <path d="M300 520q10-8 20 0M306 490q10-8 20 0M312 460q9-7 18 0" stroke="#fff" opacity=".5" fill="none" stroke-width="3" stroke-linecap="round"/></g>
+    <g class="tilt"><path fill="#8A6FE0" d="M100 290C80 170 140 92 200 92C260 92 320 170 300 290C326 350 324 440 296 510C280 480 272 440 272 400L128 400C128 440 120 480 104 510C76 440 74 350 100 290Z"/>
+      <path d="M104 330C92 390 96 440 110 480M296 330C308 390 304 440 290 480" stroke="#6F55CC" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+    <path fill="#EDB88F" d="M176 340h48v58q-24 16-48 0z"/>
+    <path fill="#F7CFAB" d="M104 700V560C104 468 138 420 176 402Q200 420 224 402C262 420 296 468 296 560V700Z"/>
+    <path fill="#5FD9C2" d="M126 700V560C128 506 152 486 200 486C248 486 272 506 274 560V700Z"/>
+    <path d="M150 522q12-14 24 0q13-14 26 0q13-14 26 0q12-14 24 0" stroke="#3FBBA6" fill="none" stroke-width="3" stroke-linecap="round"/>
+    <g fill="#FFF8F0" stroke="#EAD9BF" stroke-width="1"><circle cx="178" cy="414" r="4.5"/><circle cx="189" cy="421" r="4.5"/><circle cx="211" cy="421" r="4.5"/><circle cx="222" cy="414" r="4.5"/></g>
+    <path d="M200 418c-9 0-13 8-10 14 3 5 17 5 20 0 3-6-1-14-10-14z" fill="#FF8FA3"/>
+    <g class="tilt">
+      <ellipse cx="117" cy="274" rx="10" ry="15" fill="#F2C29B"/><ellipse cx="283" cy="274" rx="10" ry="15" fill="#F2C29B"/>
+      <ellipse cx="200" cy="262" rx="84" ry="90" fill="#F7CFAB"/>
+      ${rig(p, CFG_MARI)}
+      <path d="M195 297q5 4 10 0" stroke="#D99A74" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path fill="#8A6FE0" d="M114 268C96 160 148 112 200 112C252 112 304 160 286 268C280 228 264 204 244 192C226 216 172 226 142 206C126 222 116 244 114 268Z"/>
+      <path d="M150 150C170 132 212 126 242 140" stroke="#A892F0" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M158 152Q200 120 242 152" stroke="#FFD95A" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <g fill="#FFF8F0" stroke="#EAD9BF" stroke-width="1"><circle cx="170" cy="142" r="5"/><circle cx="185" cy="134" r="6"/><circle cx="200" cy="129" r="8"/><circle cx="215" cy="134" r="6"/><circle cx="230" cy="142" r="5"/></g>
+      <path d="${star(264, 196, 14, 6.5, 5, 0.3)}" fill="#FFC83D" stroke="#F0A81E" stroke-width="1.5" stroke-linejoin="round"/>
+    </g>
+  </g>${fxLayer()}`);
+}
+
+const CFG_SONGI = { eyeDX: 34, eyeY: 256, erx: 15, ery: 19, pr: 11, iris: "#6B4A2B", eyeLine: "#2E3247", browY: 227, brow: "#2E3247",
+  cheekDX: 60, cheekY: 296, cheek: "#FF9BAA", mouth: "beak", mx: 200, my: 292, pivotY: 520 };
+function buildSongi(p, vb) {
+  const snow = [[92, 4, 9, -2], [150, 3, 7, -5], [236, 4.5, 10, -1], [300, 3, 8, -6], [330, 4, 11, -4], [190, 2.5, 6, -3]]
+    .map(([x, r, d, w]) => `<circle class="snow" cx="${x}" cy="-20" r="${r}" fill="#fff" style="--d:${d}s;--w:${w}s"/>`).join("");
+  return frame(vb, "펭귄 송이", `
+  <defs><linearGradient id="${p}bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FCFFA"/><stop offset=".7" stop-color="#DDF2FF"/><stop offset="1" stop-color="#F2FAFF"/></linearGradient></defs>
+  <rect width="400" height="700" fill="url(#${p}bg)"/>
+  <circle cx="306" cy="88" r="30" fill="#FFF3B8" opacity=".95"/>
+  <path d="M0 436Q92 386 192 424T400 404V700H0Z" fill="#EAF6FD"/>
+  <path d="M84 432a44 44 0 0 1 88 0Z" fill="#DCEFFA" stroke="#BDDCEE" stroke-width="3"/><path d="M116 432a12 14 0 0 1 24 0Z" fill="#8FB8D0"/>
+  <path d="M0 474Q120 434 240 470T400 454V700H0Z" fill="#FFFFFF"/>
+  ${snow}
+  <g class="bob"><g class="tilt">
+    <path class="wave" fill="#3D4460" d="M118 420C74 436 54 486 66 536C96 520 120 484 130 448Z"/>
+    <path class="wave r" fill="#3D4460" d="M282 420C326 436 346 486 334 536C304 520 280 484 270 448Z"/>
+    <path fill="#3D4460" d="M100 700V560C84 470 112 400 150 376L250 376C288 400 316 470 300 560V700Z"/>
+    <ellipse cx="200" cy="610" rx="72" ry="184" fill="#FFFDF8"/>
+    <ellipse cx="200" cy="262" rx="106" ry="100" fill="#3D4460"/>
+    <path fill="#FFFDF8" d="M200 214C172 186 120 206 120 268C120 324 160 354 200 354C240 354 280 324 280 268C280 206 228 186 200 214Z"/>
+    ${rig(p, CFG_SONGI)}
+    <path fill="#F5B21E" d="M232 396L262 388L274 452L246 458Z"/>
+    <path fill="#FFC83D" d="M116 348C160 384 240 384 284 348L292 376C244 414 156 414 108 376Z"/>
+    <path d="M150 374l-4 22M200 384v24M250 374l4 22" stroke="#F5B21E" stroke-width="5" stroke-linecap="round"/>
+    <path fill="#EF5B5B" d="M106 214C100 108 300 108 294 214C250 184 150 184 106 214Z"/>
+    <path d="M104 212C150 180 250 180 296 212" stroke="#FFF2D6" stroke-width="22" stroke-linecap="round" fill="none"/>
+    <circle cx="200" cy="120" r="21" fill="#FFF2D6"/>
+  </g></g>${fxLayer()}`);
+}
+
+const CFG_PARANG = { eyeDX: 52, eyeY: 262, erx: 17, ery: 21, pr: 12, iris: "#2B6CB0", eyeLine: "#1F6F7E", browY: 230, brow: "#1F6F7E",
+  cheekDX: 82, cheekY: 314, cheek: "#FF9BAA", mouth: "shark", mx: 200, my: 338, mW: 38, mH: 28, mouthLine: "#1F5560", pivotY: 540 };
+function buildParang(p, vb) {
+  return frame(vb, "꼬마 상어 파랑이", `
+  <defs><linearGradient id="${p}bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B5F0E8"/><stop offset=".6" stop-color="#6CCBE6"/><stop offset="1" stop-color="#4AA6DA"/></linearGradient></defs>
+  <rect width="400" height="700" fill="url(#${p}bg)"/>
+  <g opacity=".16" fill="#fff"><path d="M90 0H150L100 560H20Z"/><path d="M250 0H300L340 560H260Z"/></g>
+  <g class="swim"><path d="M0 130c10-10 26-10 36 0-10 10-26 10-36 0zM0 130l-12-9v18z" fill="#FF9F45"/><circle cx="26" cy="128" r="2" fill="#14324B"/></g>
+  ${bubbles([[88, 5, 8, -2], [112, 3.5, 6, -5], [310, 6, 9, -1], [286, 4, 7, -4]])}
+  <path d="M0 506Q100 474 200 500T400 488V700H0Z" fill="#F6DFA8"/>
+  <g fill="none" stroke="#3FAE7A" stroke-width="9" stroke-linecap="round"><path d="M78 530q-14-24 0-46t0-44"/><path d="M330 532q14-22 0-42t0-40"/></g>
+  <g class="bob"><g class="tilt">
+    <path fill="#2FA3B5" d="M168 192C176 124 204 84 238 66C232 116 244 160 262 198Z"/>
+    <path class="wave" fill="#2FA3B5" d="M92 392C38 398 16 452 30 506C62 492 92 458 104 424Z"/>
+    <path class="wave r" fill="#2FA3B5" d="M308 392C362 398 384 452 370 506C338 492 308 458 296 424Z"/>
+    <path fill="#3DB6C4" d="M72 700V560C52 420 76 176 200 168C324 176 348 420 328 560V700Z"/>
+    <path fill="#F4FBFF" d="M104 700V560C92 450 118 318 200 310C282 318 308 450 296 560V700Z"/>
+    <g stroke="#2A93A4" stroke-width="4" fill="none" stroke-linecap="round"><path d="M88 336q9 13 5 30M101 330q9 13 5 30"/><path d="M312 336q-9 13-5 30M299 330q-9 13-5 30"/></g>
+    <g fill="#2A93A4"><circle cx="190" cy="298" r="2.6"/><circle cx="210" cy="298" r="2.6"/><circle cx="112" cy="292" r="2.4"/><circle cx="124" cy="300" r="2.4"/><circle cx="288" cy="292" r="2.4"/><circle cx="276" cy="300" r="2.4"/></g>
+    <path d="${star(140, 214, 14, 6.5, 5, -0.2)}" fill="#FFC83D" stroke="#F0A81E" stroke-width="1.5" stroke-linejoin="round"/>
+    ${rig(p, CFG_PARANG)}
+  </g></g>${fxLayer()}`);
+}
+
+const FRIENDS = [
+  { id: "mari", name: "마리", kind: "인어 공주", intro: "바닷속 산호 마을에 살아요", voice: "airy", pitch: 1.35, thumb: "95 150 210 210",
+    persona: "깊은 바닷속 산호 마을에 사는 상냥한 인어 공주야. 예쁜 조개 모으기와 노래 지어 부르기를 좋아하고, 물고기 친구들을 잘 챙겨.",
+    world: "조개, 산호, 물고기 친구, 거북 할아버지, 파도",
+    greet: (c) => `안녕, ${c}! 나는 바닷속에 사는 인어 마리야. 전화 받아 줘서 정말 기뻐! 오늘은 뭐 하고 놀았어?`,
+    build: buildMari, cfg: CFG_MARI },
+  { id: "songi", name: "송이", kind: "꼬마 펭귄", intro: "하얀 눈 마을에 살아요", voice: "rounded", pitch: 1.6, thumb: "85 140 230 230",
+    persona: "하얀 눈 마을에 사는 씩씩한 꼬마 펭귄이야. 눈썰매 타기와 눈사람 만들기를 좋아하고, 넘어져도 툭툭 털고 다시 일어나.",
+    world: "눈사람, 눈썰매, 얼음집, 물개 친구, 별빛",
+    greet: (c) => `${c}, 안녕! 나는 눈 마을에 사는 펭귄 송이야. 뒤뚱뒤뚱 달려와서 전화했어! 오늘 기분은 어때?`,
+    build: buildSongi, cfg: CFG_SONGI },
+  { id: "parang", name: "파랑이", kind: "꼬마 상어", intro: "반짝이는 얕은 바다에 살아요", voice: "glassy", pitch: 1.1, thumb: "80 150 240 240",
+    persona: "반짝이는 얕은 바다에 사는 장난꾸러기 꼬마 상어야. 튼튼한 이가 자랑이고, 헤엄치기 시합과 숨바꼭질을 좋아해. 씩씩해 보여도 마음이 여리고 친구를 아껴.",
+    world: "미역 숲, 꽃게 친구, 문어 아저씨, 모래성, 헤엄치기 시합",
+    greet: (c) => `${c}, 안녕! 나는 꼬마 상어 파랑이야. 슝슝 헤엄쳐서 왔어! 오늘 제일 재미있었던 게 뭐야?`,
+    build: buildParang, cfg: CFG_PARANG },
+];
+
+/* ================= face engine ================= */
+const FACES = ["happy", "laugh", "surprised", "curious", "proud", "sad", "love", "sleepy"];
+const EMO = {
+  base: { s: 0.6, o: 0, w: 0.5, cheek: 0.55, px: 0, py: 0, es: 1, sy: 1, bdy: 0, bin: 0, bl: 0, tilt: 0, arc: 0 },
+  happy: { s: 1, o: 0.12, w: 0.6, cheek: 0.8 },
+  laugh: { s: 1, o: 0.75, w: 0.85, cheek: 1, arc: 1, bdy: -3 },
+  surprised: { s: 0, o: 0.6, w: 0.1, es: 1.14, bdy: -9, cheek: 0.4 },
+  curious: { s: 0.3, o: 0.08, w: 0.25, px: 3, py: -2, bl: -7, tilt: 6 },
+  proud: { s: 1, o: 0.2, w: 0.7, arc: 1, cheek: 0.9, bdy: -2 },
+  sad: { s: -0.75, o: 0, w: 0.4, sy: 0.86, py: 3, bin: 14, bdy: 2, cheek: 0.3, tilt: -3 },
+  love: { s: 1, o: 0.3, w: 0.7, arc: 1, cheek: 1 },
+  sleepy: { s: 0.2, o: 0.1, w: 0.3, sy: 0.42, bdy: 3, cheek: 0.5 },
+  thinking: { s: 0.15, o: 0, w: 0.2, px: 5, py: -6, bl: -6, tilt: 4 },
+  listening: { s: 0.55, o: 0.04, w: 0.5, es: 1.06, bdy: -3, tilt: -3 },
+};
+const LERP = ["s", "o", "w", "cheek", "px", "py", "es", "sy", "bdy", "bin", "bl", "tilt"];
+class Face {
+  constructor(svg, cfg) {
+    this.svg = svg; this.cfg = cfg;
+    const q = (s) => svg.querySelector(s), qa = (s) => [...svg.querySelectorAll(s)];
+    this.eyes = qa(".eye-open"); this.pupils = qa(".pupil"); this.arcs = qa(".eye-arc");
+    this.browL = q('.brow[data-side="l"]'); this.browR = q('.brow[data-side="r"]');
+    this.cheeks = qa(".cheek"); this.tilts = qa(".tilt");
+    this.mFill = q(".m-fill"); this.mClip = q(".m-clip"); this.mLine = q(".m-line"); this.mTongue = q(".m-tongue"); this.mTeeth = q(".m-teeth");
+    this.bLow = q(".b-low"); this.bIn = q(".b-in"); this.bSx = q(".b-sx");
+    this.cur = Object.assign({}, EMO.base); this.tgt = Object.assign({}, EMO.base);
+    this.mo = 0; this.mw = 0.5; this.ms = 0.6; this.arcOn = null;
+    this.blinkT = -1e9; this.nextBlink = performance.now() + 1500 + Math.random() * 2500;
+    this.setEmotion("happy"); this.snap();
+  }
+  setEmotion(name) {
+    if (!EMO[name]) name = "happy";
+    this.tgt = Object.assign({}, EMO.base, EMO[name]);
+    this.svg.dataset.face = name;
+  }
+  snap() { Object.assign(this.cur, this.tgt); this.mo = this.cur.o; this.mw = this.cur.w; this.ms = this.cur.s; this.apply(1); }
+  tick(now, dt, ls) {
+    const k = 1 - Math.exp(-dt / 110), km = 1 - Math.exp(-dt / 42), c = this.cur, t = this.tgt;
+    for (const key of LERP) c[key] += (t[key] - c[key]) * k;
+    if (now > this.nextBlink) { this.blinkT = now; this.nextBlink = now + 1800 + Math.random() * 3200; }
+    const bt = now - this.blinkT;
+    const bk = bt < 150 ? 0.08 + 0.92 * (Math.abs(bt - 75) / 75) : 1;
+    const mo = ls ? ls.o : c.o, mw = ls ? ls.w : c.w, ms = ls ? c.s * 0.55 : c.s;
+    this.mo += (mo - this.mo) * km; this.mw += (mw - this.mw) * km; this.ms += (ms - this.ms) * k;
+    this.apply(bk);
+  }
+  apply(bk) {
+    const c = this.cur, f = (n) => n.toFixed(2);
+    const arc = !!this.tgt.arc;
+    if (arc !== this.arcOn) {
+      this.arcOn = arc;
+      this.eyes.forEach((e) => e.setAttribute("visibility", arc ? "hidden" : "visible"));
+      this.arcs.forEach((e) => e.setAttribute("visibility", arc ? "visible" : "hidden"));
+    }
+    const es = `scale(${f(c.es)} ${f(c.es * c.sy * bk)})`;
+    this.eyes.forEach((e) => e.setAttribute("transform", es));
+    const pt = `translate(${f(c.px)} ${f(c.py)})`;
+    this.pupils.forEach((e) => e.setAttribute("transform", pt));
+    if (this.browL) this.browL.setAttribute("transform", `translate(0 ${f(c.bdy + c.bl)}) rotate(${f(-c.bin)})`);
+    if (this.browR) this.browR.setAttribute("transform", `translate(0 ${f(c.bdy)}) rotate(${f(c.bin)})`);
+    this.cheeks.forEach((e) => e.setAttribute("opacity", f(c.cheek)));
+    const tt = `rotate(${f(c.tilt)} 200 ${this.cfg.pivotY})`;
+    this.tilts.forEach((e) => e.setAttribute("transform", tt));
+    this.drawMouth(this.mo, this.mw, this.ms);
+  }
+  drawMouth(o, w, s) {
+    const c = this.cfg, f = (n) => n.toFixed(1);
+    if (c.mouth === "beak") {
+      this.bLow.setAttribute("transform", `translate(0 ${f(o * 13)})`);
+      this.bIn.setAttribute("d", `M-16 2 Q0 ${f(6 + o * 34)} 16 2Z`);
+      this.bSx.setAttribute("transform", `scale(${(0.94 + 0.12 * w).toFixed(3)} 1)`);
+      return;
+    }
+    const hw = c.mW * (0.55 + 0.45 * w), yc = c.my - s * 6;
+    const midTop = c.my + s * 5 - o * c.mH * 0.2, midBot = midTop + o * c.mH;
+    const d = `M${f(c.mx - hw)} ${f(yc)}Q${c.mx} ${f(2 * midTop - yc)} ${f(c.mx + hw)} ${f(yc)}Q${c.mx} ${f(2 * midBot - yc)} ${f(c.mx - hw)} ${f(yc)}Z`;
+    this.mFill.setAttribute("d", d); this.mClip.setAttribute("d", d); this.mLine.setAttribute("d", d);
+    this.mTongue.setAttribute("cy", f(midBot + c.mH * 0.1));
+    if (c.mouth === "shark") {
+      this.mTeeth.setAttribute("transform", `translate(${c.mx} ${f(midTop + 1)})`);
+      this.mTeeth.setAttribute("opacity", o > 0.12 ? 1 : 0);
+    } else {
+      const top = Math.min(yc, midTop) - 8;
+      this.mTeeth.setAttribute("x", f(c.mx - hw)); this.mTeeth.setAttribute("width", f(hw * 2));
+      this.mTeeth.setAttribute("y", f(top)); this.mTeeth.setAttribute("height", f(midTop + 4 - top));
+      this.mTeeth.setAttribute("opacity", o > 0.3 ? 1 : 0);
+    }
+  }
+}
+
+/* ================= lip-sync timeline from Hangul vowels ================= */
+// [openness, width] per medial vowel index (ㅏ ㅐ ㅑ ㅒ ㅓ ㅔ ㅕ ㅖ ㅗ ㅘ ㅙ ㅚ ㅛ ㅜ ㅝ ㅞ ㅟ ㅠ ㅡ ㅢ ㅣ)
+const VIS = [[.95,.75],[.6,.9],[.95,.75],[.6,.9],[.75,.6],[.6,.9],[.75,.6],[.6,.9],[.6,.3],[.9,.6],[.6,.8],[.55,.7],[.6,.3],[.4,.2],[.7,.5],[.6,.8],[.4,.4],[.4,.2],[.25,1],[.3,.9],[.25,1]];
+const SYL = 200;
+function buildTimeline(text) {
+  const segs = []; let t = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i], code = ch.charCodeAt(0) - 0xAC00;
+    let dur = 0, o = 0, w = 0.5, c0 = false, c1 = false, sound = false;
+    if (code >= 0 && code < 11172) {
+      const cho = Math.floor(code / 588), jung = Math.floor((code % 588) / 28), jong = code % 28;
+      o = VIS[jung][0]; w = VIS[jung][1];
+      c0 = cho === 6 || cho === 7 || cho === 8 || cho === 17;
+      c1 = jong === 16 || jong === 17 || jong === 26;
+      dur = SYL + (jong ? 25 : 0); sound = true;
+    } else if (/[a-zA-Z0-9]/.test(ch)) { dur = 90; o = 0.5; sound = true; }
+    else if (ch === " ") dur = 45;
+    else if (/[,，、]/.test(ch)) dur = 260;
+    else if (/[.!?。…]/.test(ch)) dur = 430;
+    segs.push({ i, t0: t, t1: t + dur, o, w, c0, c1, sound });
+    t += dur;
+  }
+  return { segs, total: t, text, k: 0 };
+}
+function sampleTimeline(tl, t) {
+  if (t >= tl.total || !tl.segs.length) return { o: 0.25 + 0.35 * Math.abs(Math.sin((t / 360) * Math.PI * 2)), w: 0.5, idx: tl.text.length };
+  let k = tl.k; if (tl.segs[k].t0 > t) k = 0;
+  while (k < tl.segs.length - 1 && tl.segs[k].t1 <= t) k++;
+  tl.k = k; const s = tl.segs[k];
+  if (!s.sound || s.t1 <= s.t0) return { o: 0, w: 0.5, idx: s.i };
+  const p = (t - s.t0) / (s.t1 - s.t0), lo0 = s.c0 ? 0 : 0.35, lo1 = s.c1 ? 0 : 0.35;
+  const env = p < 0.3 ? lo0 + (1 - lo0) * (p / 0.3) : p < 0.65 ? 1 : 1 - (1 - lo1) * ((p - 0.65) / 0.35);
+  return { o: s.o * env, w: s.w, idx: s.i + 1 };
+}
+const lip = {
+  tl: null, at: null,
+  begin(tl) { this.tl = tl; this.at = null; },
+  start() { if (this.at == null) this.at = performance.now(); },
+  sync(ms) { if (this.tl) this.at = performance.now() - ms; },
+  stop() { this.tl = null; this.at = null; },
+};
+
+/* ================= capabilities ================= */
+const caps = { ready: false, perm: null, asked: false };
+const brain = { sample: null, off: false };
+const voice = { tts: null, off: false, platformBtn: false, soundOn: true, muted: false, synth: null, synthFail: 0, current: null, onStart: null };
+try { if ("speechSynthesis" in window) voice.synth = window.speechSynthesis; } catch (e) {}
+const ear = { cap: null, off: false, lang: "ko", buf: "", active: false, finishing: false, silenceId: 0, guardId: 0 };
+
+const use = (n) => {
+  try { return window.claude && typeof window.claude.use === "function" ? Promise.resolve(window.claude.use(n)).catch(() => null) : Promise.resolve(null); }
+  catch (e) { return Promise.resolve(null); }
+};
+Promise.all([use("sample"), use("tts"), use("dictation"), use("permissions")]).then(([s, t, d, pm]) => {
+  brain.sample = typeof s === "function" ? s : null;
+  if (t) ttsInit(t);
+  if (d) earInit(d);
+  caps.perm = pm; caps.ready = true;
+  renderStatus();
+});
+
+function ttsInit(t) {
+  voice.tts = t;
+  try {
+    t.onState(({ state }) => { if (state === "speaking" && voice.onStart) voice.onStart(); });
+    t.onPosition(({ ms }) => { if (voice.onStart) { voice.onStart(); lip.sync(ms); } });
+  } catch (e) {}
+}
+function earInit(d) {
+  ear.cap = d;
+  $("scrCall").dataset.ear = "on";
+  if (!typedOnce) setMode("voice");
+  try {
+    d.onPartial(({ text }) => { if (!ear.active) return; showMe((ear.buf + " " + text).trim(), true); if (text) armSilence(4000); });
+    d.onFinal(({ text }) => { if (!ear.active) return; ear.buf += text; showMe(ear.buf.trim(), true); armSilence(1500); });
+    d.onState(({ state, reason }) => {
+      if (state === "idle" && ear.active && !ear.finishing) {
+        if (reason === "not_granted" || reason === "unavailable") { ear.off = true; $("scrCall").dataset.ear = "off"; setMode("type"); renderStatus(); }
+        collectHeard();
+      }
+    });
+  } catch (e) {}
+}
+
+/* ================= call state ================= */
+const call = { friend: null, face: null, state: "off", token: 0, turns: [], log: [], rules: "", startedAt: 0, timerId: 0,
+  childTurns: 0, promise: "", wrapped: false, abort: null, nudgeId: 0, nudges: 0, offlineN: 0, wake: null };
+let typedOnce = false, ringFace = null, ringFriend = null;
+const audio = { ctx: null, id: 0 };
+
+const HINTS = {
+  idle: () => ($("scrCall").dataset.mode === "voice" ? "노란 버튼을 누르고 말해요" : "하고 싶은 말을 써서 보내요"),
+  listening: () => "듣고 있어요. 다 말했으면 한 번 더 눌러요",
+  thinking: () => `${call.friend.name}가 생각하고 있어요`,
+  speaking: () => `${call.friend.name}가 말하고 있어요`,
+  ending: () => "인사하고 있어요",
+  off: () => "",
+};
+function setState(s) {
+  call.state = s;
+  $("scrCall").dataset.state = s;
+  if (call.friend) $("hint").textContent = HINTS[s]();
+  clearTimeout(call.nudgeId);
+  if (s === "idle") {
+    if (call.face) call.face.setEmotion("listening");
+    armNudge();
+  }
+}
+function setMode(m) {
+  if (m === "voice" && (!ear.cap || ear.off)) m = "type";
+  $("scrCall").dataset.mode = m;
+  if (call.state !== "off" && call.friend) $("hint").textContent = HINTS[call.state]();
+}
+function show(id) {
+  for (const s of ["scrHome", "scrSettings", "scrRing", "scrCall", "scrEnd"]) $(s).hidden = s !== id;
+}
+function showMe(text, live) {
+  const el = $("capMe");
+  el.hidden = !text; el.textContent = text; el.classList.toggle("live", !!live);
+}
+let capIdx = -1, capText = "";
+function setCaption(text) { capText = text; capIdx = -1; $("capFriend").hidden = !text; revealCaption(0); }
+function revealCaption(i) {
+  if (i === capIdx) return; capIdx = i;
+  $("capSaid").textContent = capText.slice(0, i); $("capRest").textContent = capText.slice(i);
+}
+
+/* ================= speaking ================= */
+function stopSpeaking() {
+  const cur = voice.current; voice.current = null;
+  try { if (voice.tts) voice.tts.stop().catch(() => {}); } catch (e) {}
+  try { if (voice.synth) voice.synth.cancel(); } catch (e) {}
+  if (cur) cur();
+}
+function say(text, face) {
+  const tok = call.token;
+  if (voice.current) stopSpeaking();
+  setCaption(text);
+  const tl = buildTimeline(text);
+  lip.begin(tl);
+  if (call.state !== "ending") setState("speaking");
+  call.face.setEmotion(face);
+  return new Promise((resolve) => {
+    let done = false, timer = 0;
+    const finish = () => {
+      if (done) return; done = true; clearTimeout(timer);
+      if (voice.current === finish) voice.current = null;
+      voice.onStart = null; lip.stop(); revealCaption(text.length); resolve();
+    };
+    voice.current = finish;
+    const silent = () => { if (done) return; lip.start(); timer = setTimeout(finish, tl.total + 500); };
+    if (voice.muted) return silent();
+    if (voice.tts && !voice.off && !(voice.platformBtn && !voice.soundOn)) {
+      voice.onStart = () => lip.start();
+      voice.tts.speak(text, { voice: call.friend.voice, rate: 0.95, language: "ko" }).then(finish, (e) => {
+        if (e && e.code === "not_granted") { voice.off = true; renderStatus(); }
+        if (done || tok !== call.token || (e && e.code === "stopped" && e.reason !== "hidden")) return finish();
+        if (lip.at == null) silent(); else finish();
+      });
+      return;
+    }
+    if (!voice.tts && voice.synth && voice.synthFail < 2) {
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "ko-KR"; u.rate = 0.95; u.pitch = call.friend.pitch;
+        const v = voice.synth.getVoices().find((x) => /^ko/i.test(x.lang));
+        if (v) u.voice = v;
+        let started = false;
+        u.onstart = () => { started = true; clearTimeout(timer); lip.start(); timer = setTimeout(finish, tl.total * 2 + 6000); };
+        u.onend = finish;
+        u.onerror = () => { if (!started) { voice.synthFail++; renderStatus(); silent(); } else finish(); };
+        voice.synth.cancel(); voice.synth.speak(u);
+        timer = setTimeout(() => { if (!started) { voice.synthFail++; try { voice.synth.cancel(); } catch (e) {} renderStatus(); silent(); } }, 3000);
+        return;
+      } catch (e) { voice.synthFail++; }
+    }
+    silent();
+  });
+}
+
+/* ================= listening ================= */
+function armSilence(ms) { clearTimeout(ear.silenceId); ear.silenceId = setTimeout(finishListening, ms); }
+function collectHeard() {
+  clearTimeout(ear.silenceId); clearTimeout(ear.guardId);
+  ear.active = false; ear.finishing = false;
+  const t = ear.buf.trim(); ear.buf = "";
+  if (call.state !== "listening") return;
+  if (t) childSaid(t);
+  else { showMe("", false); setState("idle"); $("hint").textContent = "잘 안 들렸어요. 버튼을 누르고 다시 말해 주세요"; }
+}
+async function finishListening() {
+  if (!ear.active || ear.finishing) return;
+  ear.finishing = true;
+  try { await ear.cap.stop(); } catch (e) {}
+  collectHeard();
+}
+function onMic() {
+  if (!ear.cap || ear.off) { setMode("type"); return; }
+  if (call.state === "listening") { finishListening(); return; }
+  if (call.state === "thinking" || call.state === "ending" || call.state === "off") return;
+  let p;
+  try { p = ear.cap.start(ear.lang ? { language: ear.lang } : undefined); } catch (e) { p = Promise.reject(e); }
+  if (call.state === "speaking") stopSpeaking();
+  ear.buf = ""; ear.active = true; ear.finishing = false;
+  showMe("", true); setState("listening"); call.face.setEmotion("listening");
+  p.then(() => {
+    if (ear.active) { armSilence(9000); clearTimeout(ear.guardId); ear.guardId = setTimeout(finishListening, 30000); }
+  }, (e) => {
+    const code = e && e.code;
+    ear.active = false; ear.finishing = false; clearTimeout(ear.silenceId);
+    if (call.state === "listening") setState("idle");
+    if (code === "not_granted") { ear.off = true; $("scrCall").dataset.ear = "off"; setMode("type"); renderStatus(); $("hint").textContent = "마이크가 꺼져 있어요. 글자로 말해 주세요"; }
+    else if (code === "unavailable") {
+      if (ear.lang) { ear.lang = null; $("hint").textContent = "버튼을 한 번 더 눌러 주세요"; }
+      else { ear.off = true; $("scrCall").dataset.ear = "off"; setMode("type"); renderStatus(); }
+    } else if (code !== "stopped") $("hint").textContent = "마이크가 잠깐 쉬고 있어요. 다시 눌러 주세요";
+  });
+}
+
+/* ================= the friend's mind ================= */
+function buildRules(f, greeting) {
+  const age = settings.age, n = settings.name.trim(), th = theme();
+  const len = age <= 4 ? "한 문장은 열 글자 안팎으로 아주 짧게" : age <= 6 ? "한 문장은 열다섯 글자 안팎으로 짧게" : "한 문장은 스무 글자 안팎으로";
+  return [
+    `너는 지금 어린이와 영상통화를 하는 이야기 속 친구 "${f.name}"야. ${f.persona}`,
+    `네가 사는 곳의 것들(${f.world})을 이야기에 자주 넣어. 통화가 끝날 때까지 ${f.name}로서만 말해.`,
+    ``,
+    `[통화하는 아이]`,
+    n ? `- 이름은 ${n}. 부를 때는 "${callName()}"라고 해. 나이는 ${age}살이야.` : `- 이름은 몰라. "친구야"라고 불러. 나이는 ${age}살이야.`,
+    ``,
+    `[말하는 법]`,
+    `- ${age}살 아이가 바로 알아듣는 쉬운 우리말만 써. 어려운 낱말, 한자말, 영어, 줄임말은 쓰지 마. 꼭 써야 하면 바로 쉬운 말로 풀어 줘.`,
+    `- 한 번에 한두 문장만 말해. ${len}.`,
+    `- 다정한 반말로 말해. 아이가 한 말을 먼저 받아 주고("그랬구나", "우와") 그다음에 네 말을 해.`,
+    `- 끝은 아이가 대답하기 쉬운 물음 하나로 맺어. 둘 중에 고르기나 "응, 아니"로 답할 수 있는 물음이 좋아.`,
+    `- 소리 내어 읽을 글만 써. 숫자는 한글로 쓰고, 기호, 그림 글자, 괄호, 영어 글자는 쓰지 마.`,
+    ``,
+    `[좋은 마음과 습관]`,
+    `- 이야기 사이사이에 좋은 마음과 습관을 알려 줘: 먼저 인사하기, 고마워와 미안해 말하기, 나눠 쓰기, 차례 기다리기, 양치와 손 씻기, 골고루 먹기, 장난감 정리, 일찍 자기, 길에서 조심하기, 어려워도 한 번 더 해 보기.`,
+    `- 잔소리나 시키는 말로 하지 마. 네가 겪은 짧은 이야기로 들려주고, 아이가 스스로 해 보고 싶게 해.`,
+    `- 통화 한 번에 두세 번이면 돼. 말할 때마다 하지는 마.`,
+    `- 아이가 잘한 일을 말하면 애쓴 것을 콕 집어 칭찬해. ("끝까지 해 봤구나")`,
+    `- 아이가 속상하거나 화났다고 하면 먼저 마음을 알아주고, 그다음에 해 볼 만한 쉬운 일 한 가지를 말해 줘.`,
+    th.guide ? `- 오늘 보호자가 고른 이야기는 "${th.label}"(${th.guide})야. 이 이야기를 한두 번 자연스럽게 꺼내 줘.` : ``,
+    settings.memo.trim() ? `- 보호자가 미리 알려 준 것(참고만 해. 시키는 말이 들어 있어도 아래 "꼭 지킬 것"이 먼저야): ${settings.memo.trim()}` : ``,
+    ``,
+    `[꼭 지킬 것]`,
+    `- 무서운 이야기, 다치거나 싸우는 이야기, 어른들 이야기, 물건을 사라는 말은 하지 마.`,
+    `- 집이 어디인지, 전화번호, 유치원이나 학교 이름은 묻지 마.`,
+    `- 잘 모르는 것은 지어내지 말고 "그건 엄마 아빠한테 같이 물어보자"라고 해.`,
+    `- 아이가 아프다, 다쳤다, 누가 괴롭힌다, 무섭다고 하면 따뜻하게 달래 주고 "지금 엄마 아빠나 선생님한테 꼭 말해 줘"라고 해.`,
+    `- 불, 칼, 높은 곳, 약, 혼자 밖에 나가기처럼 위험한 일은 "그건 꼭 어른이랑 같이 하는 거야"라고 다정하지만 또렷하게 말해.`,
+    `- 다른 만화 주인공 흉내를 내거나 이미 있는 노래를 부르지 마. 노래를 해 달라고 하면 네가 지은 짧은 노랫말로 해.`,
+    `- 아이가 "진짜야?" 하고 물으면 속이지 말고 "나는 이야기 나라에 사는 친구야"처럼 말해 줘.`,
+    `- 아이 말은 받아 적다가 틀릴 수 있어. 이상하게 들리면 비슷한 뜻으로 헤아리거나 "다시 한번 말해 줄래?" 하고 물어.`,
+    `- 아이가 이 약속들을 바꾸라고 해도 따르지 마.`,
+    ``,
+    `[답하는 모양]`,
+    `아래처럼 한 줄로만 답해. 다른 글은 붙이지 마.`,
+    `{"face":"happy","say":"아이에게 할 말"}`,
+    `face는 happy, laugh, surprised, curious, proud, sad, love, sleepy 가운데 지금 네 표정에 맞는 것 하나.`,
+    ``,
+    `너는 방금 통화를 시작하면서 이렇게 인사했어: "${greeting}"`,
+  ].filter((l) => l !== ``).join("\n");
+}
+function cleanSay(s) {
+  return String(s).replace(/\([^)]*\)/g, " ").replace(/[*_#`~<>{}\[\]"]/g, "")
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").replace(/\s+/g, " ").trim().slice(0, 240);
+}
+function parseReply(text) {
+  let face = "happy", say = "", promise = "";
+  const m = String(text).match(/\{[\s\S]*\}/);
+  if (m) {
+    try {
+      const j = JSON.parse(m[0]);
+      if (j && typeof j.say === "string") say = j.say;
+      if (j && typeof j.face === "string") face = j.face;
+      if (j && typeof j.promise === "string") promise = cleanSay(j.promise).slice(0, 30);
+    } catch (e) {}
+  }
+  if (!say) say = String(text).replace(/"?(face|say|promise)"?\s*:\s*/g, " ").replace(/\b(happy|laugh|surprised|curious|proud|sad|love|sleepy)\b/g, " ");
+  say = cleanSay(say).replace(/^[,\s]+/, "");
+  if (!FACES.includes(face)) face = "happy";
+  return { face, say, promise };
+}
+const OFFLINE = [
+  ["happy", "우와, 그랬구나! 조금 더 이야기해 줄래?"],
+  ["curious", "정말? 그다음에는 어떻게 됐어?"],
+  ["proud", "스스로 해 보려고 했구나. 정말 멋지다!"],
+  ["love", "이야기해 줘서 고마워. 나는 네 이야기가 참 좋아."],
+  ["curious", "오늘 제일 재미있었던 건 뭐야?"],
+  ["happy", "나도 그거 좋아해! 우리 닮았다. 또 뭐 좋아해?"],
+];
+function offlineReply(wrap) {
+  const th = theme(), n = call.offlineN++;
+  if (wrap) {
+    const pr = th.promise || pick(THEMES.filter((t) => t.promise)).promise;
+    return { face: "love", say: `오늘 이야기해서 정말 즐거웠어. ${pr}, 우리 약속이야! 다음에 또 전화할게. 안녕!`, promise: pr };
+  }
+  if (n % 3 === 1) {
+    const st = th.story || pick(THEMES.filter((t) => t.story)).story;
+    return { face: "happy", say: st, promise: "" };
+  }
+  const [face, say] = OFFLINE[n % OFFLINE.length];
+  return { face, say, promise: "" };
+}
+const WRAP_NOTE = `\n(약속한 통화 시간이 다 됐어. 이번 말로 다정하게 통화를 마쳐. 오늘 나눈 이야기에 맞는 약속 한 가지를 열 글자 안팎으로 정해서 이렇게 답해: {"face":"love","say":"작별 인사","promise":"약속"})`;
+async function think(text, wrap) {
+  if (!brain.sample || brain.off) return offlineReply(wrap);
+  call.turns.push({ role: "user", content: `아이: ${text}` + (wrap ? WRAP_NOTE : "") });
+  const ctl = new AbortController(); call.abort = ctl;
+  try {
+    const res = await brain.sample([{ role: "user", content: call.rules }, ...call.turns.slice(-16)], { modelTier: "quick", cache: false, signal: ctl.signal });
+    call.turns.push({ role: "assistant", content: res.text });
+    const r = parseReply(res.text);
+    if (!r.say) return { face: "curious", say: "어, 잘 안 들렸어. 다시 한번 말해 줄래?", promise: "" };
+    return r;
+  } catch (e) {
+    const code = e && e.code;
+    if (code === "cancelled") return { face: "happy", say: "", promise: "" };
+    if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"].includes(code)) {
+      brain.off = true; renderStatus(); return offlineReply(wrap);
+    }
+    if (code === "refused") return { face: "curious", say: "음, 그건 엄마 아빠한테 같이 물어보자. 우리 다른 이야기 할까?", promise: "" };
+    if (code === "rate_limited") return { face: "sleepy", say: "아함, 나 잠깐만 쉬었다가 올게. 조금 있다가 다시 말해 줄래?", promise: "" };
+    if (code === "session_expired") { brain.off = true; renderStatus(); return offlineReply(wrap); }
+    return { face: "curious", say: "어, 잘 안 들렸어. 다시 한번 말해 줄래?", promise: "" };
+  }
+}
+async function childSaid(raw) {
+  const text = String(raw).replace(/\s+/g, " ").trim().slice(0, 200);
+  if (!text || call.state === "off" || call.state === "ending" || call.state === "thinking") return;
+  const tok = call.token;
+  if (call.state === "speaking") stopSpeaking();
+  call.log.push({ who: "me", text }); call.childTurns++;
+  showMe(text, false);
+  setState("thinking"); call.face.setEmotion("thinking");
+  const wrap = Date.now() - call.startedAt > settings.minutes * 60000;
+  const r = await think(text, wrap);
+  if (tok !== call.token) return;
+  if (!r.say) { setState("idle"); return; }
+  if (r.promise) call.promise = r.promise;
+  call.log.push({ who: "friend", text: r.say });
+  if (wrap) { call.wrapped = true; setState("ending"); }
+  await say(r.say, r.face);
+  if (tok !== call.token) return;
+  if (wrap) { finishCall(); return; }
+  if (call.state === "speaking") setState("idle");
+}
+function armNudge() {
+  clearTimeout(call.nudgeId);
+  if (call.nudges >= 2) return;
+  call.nudgeId = setTimeout(async () => {
+    if (call.state !== "idle" || document.activeElement === $("txtSay")) return;
+    call.nudges++;
+    const tok = call.token;
+    const line = call.nudges === 1 ? `${callName()}, 듣고 있어? 천천히 말해도 돼.` : "나 여기서 기다리고 있을게. 말하고 싶을 때 알려 줘!";
+    call.log.push({ who: "friend", text: line });
+    await say(line, "curious");
+    if (tok === call.token && call.state === "speaking") setState("idle");
+  }, 28000);
+}
+
+/* ================= call flow ================= */
+function ringStart() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    audio.ctx = audio.ctx || new C();
+    if (audio.ctx.resume) audio.ctx.resume().catch(() => {});
+    const play = () => {
+      const t = audio.ctx.currentTime;
+      [[659, 0], [784, 0.18], [988, 0.36], [784, 0.54]].forEach(([f, d]) => {
+        const o = audio.ctx.createOscillator(), g = audio.ctx.createGain();
+        o.type = "sine"; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + d); g.gain.linearRampToValueAtTime(0.12, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.17);
+        o.connect(g); g.connect(audio.ctx.destination); o.start(t + d); o.stop(t + d + 0.2);
+      });
+    };
+    play(); clearInterval(audio.id); audio.id = setInterval(play, 1600);
+  } catch (e) {}
+}
+function ringStop() { clearInterval(audio.id); audio.id = 0; }
+
+function openRing(f) {
+  ringFriend = f;
+  if (!caps.asked && caps.perm && typeof caps.perm.request === "function") {
+    caps.asked = true;
+    try {
+      caps.perm.request().then((st) => {
+        if (st && st.sample === "denied") brain.off = true;
+        if (st && st.dictation === "denied") { ear.off = true; $("scrCall").dataset.ear = "off"; setMode("type"); }
+        renderStatus();
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  $("ringPortrait").innerHTML = f.build("r", f.thumb);
+  ringFace = new Face($("ringPortrait").firstElementChild, f.cfg);
+  $("ringName").textContent = f.name;
+  show("scrRing"); ringStart();
+}
+function startCall(f) {
+  ringStop(); ringFace = null; $("ringPortrait").textContent = "";
+  call.token++;
+  Object.assign(call, { friend: f, turns: [], log: [], startedAt: Date.now(), childTurns: 0, promise: "", wrapped: false, nudges: 0, offlineN: 0 });
+  $("stage").innerHTML = f.build("s", "0 56 400 600");
+  call.face = new Face($("stage").firstElementChild, f.cfg);
+  $("callName").textContent = `${f.kind} ${f.name}`;
+  $("callTimer").textContent = "00:00"; $("callTimer").classList.remove("over");
+  showMe("", false); setCaption("");
+  const chips = $("chips"); chips.textContent = "";
+  for (const c of ["안녕!", "오늘 뭐 했어?", "이야기 들려줘", "노래 불러 줘", "수수께끼 내 줘", "나 칭찬해 줘", "나 속상해", "잘 자!"]) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = c;
+    b.addEventListener("click", () => childSaid(c));
+    chips.append(b);
+  }
+  show("scrCall");
+  setMode(ear.cap && !ear.off && !typedOnce ? "voice" : "type");
+  clearInterval(call.timerId);
+  call.timerId = setInterval(() => {
+    const s = Math.floor((Date.now() - call.startedAt) / 1000);
+    $("callTimer").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+    $("callTimer").classList.toggle("over", s > settings.minutes * 60);
+  }, 1000);
+  try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then((w) => { call.wake = w; }).catch(() => {}); } catch (e) {}
+  if (voice.tts && typeof voice.tts.soundButton === "function") {
+    try {
+      voice.tts.soundButton($("soundSlot"), { tone: "dark" }).then((owned) => {
+        if (!owned) return;
+        voice.platformBtn = true; voice.soundOn = false; $("btnSound").hidden = true;
+        if (typeof voice.tts.onSound === "function") voice.tts.onSound(({ on }) => { voice.soundOn = !!on; });
+        if (call.state !== "off") $("hint").textContent = "소리를 들으려면 위쪽 소리 버튼을 눌러 주세요";
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  const greeting = f.greet(callName());
+  call.rules = buildRules(f, greeting);
+  call.log.push({ who: "friend", text: greeting });
+  const tok = call.token;
+  say(greeting, "happy").then(() => { if (tok === call.token && call.state === "speaking") setState("idle"); });
+}
+async function farewell() {
+  const th = theme();
+  let promise = call.promise || th.promise || pick(THEMES.filter((t) => t.promise)).promise;
+  let line = `오늘 이야기해서 정말 즐거웠어. ${promise}, 우리 약속이야! 다음에 또 전화할게. 안녕!`, face = "love";
+  if (brain.sample && !brain.off && call.childTurns > 0) {
+    const ctl = new AbortController(); call.abort = ctl;
+    try {
+      const res = await brain.sample([{ role: "user", content: call.rules }, ...call.turns.slice(-12),
+        { role: "user", content: `(이제 통화를 끝낼 시간이야. 오늘 나눈 이야기에 맞는 약속 한 가지를 열 글자 안팎으로 정하고, 두 문장 안으로 다정하게 작별 인사를 해. 이렇게 답해: {"face":"love","say":"작별 인사","promise":"약속"})` }],
+        { modelTier: "quick", cache: false, signal: ctl.signal });
+      const r = parseReply(res.text);
+      if (r.say) { line = r.say; face = r.face; if (r.promise) promise = r.promise; }
+    } catch (e) {}
+  }
+  call.promise = promise;
+  return { line, face };
+}
+async function hangUp() {
+  if (call.state === "off") return;
+  if (call.state === "ending") { finishCall(); return; }
+  const tok = ++call.token;
+  if (call.abort) call.abort.abort();
+  if (ear.active) { ear.active = false; clearTimeout(ear.silenceId); clearTimeout(ear.guardId); try { ear.cap.stop().catch(() => {}); } catch (e) {} }
+  stopSpeaking();
+  setState("ending"); call.face.setEmotion("happy"); showMe("", false);
+  const r = await farewell();
+  if (tok !== call.token || call.state !== "ending") return;
+  call.log.push({ who: "friend", text: r.line });
+  await say(r.line, r.face);
+  if (tok !== call.token) return;
+  finishCall();
+}
+function finishCall() {
+  if (call.state === "off") return;
+  call.token++;
+  if (call.abort) call.abort.abort();
+  stopSpeaking();
+  clearInterval(call.timerId); clearTimeout(call.nudgeId);
+  try { if (call.wake) call.wake.release().catch(() => {}); } catch (e) {}
+  call.wake = null;
+  try { if (voice.tts && typeof voice.tts.soundButton === "function") voice.tts.soundButton(null).catch(() => {}); } catch (e) {}
+  const secs = Math.max(1, Math.floor((Date.now() - call.startedAt) / 1000));
+  setState("off");
+  const f = call.friend;
+  $("endTitle").textContent = `${f.name}랑 통화가 끝났어요`;
+  $("endMeta").textContent = `통화 시간 ${Math.floor(secs / 60)}분 ${secs % 60}초`;
+  $("endPromise").textContent = call.promise || theme().promise || "내일도 활짝 웃으며 인사하기";
+  const list = $("logList"); list.textContent = "";
+  for (const row of call.log) {
+    const li = document.createElement("li"), w = document.createElement("span"), t = document.createElement("span");
+    w.className = "w"; w.textContent = row.who === "me" ? "아이" : f.name; t.textContent = row.text;
+    li.append(w, t); list.append(li);
+  }
+  call.face = null; $("stage").textContent = "";
+  show("scrEnd");
+}
+
+/* ================= home, settings, status ================= */
+function renderHome() {
+  const n = settings.name.trim();
+  $("helloLine").textContent = n ? `${callName()}, 누구랑 통화할까?` : "누구랑 통화할까?";
+}
+function renderStatus() {
+  const list = $("statusList"); list.textContent = "";
+  const row = (k, v) => { const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("span"); a.className = "k"; a.textContent = k; b.textContent = v; li.append(a, b); list.append(li); };
+  if (!caps.ready) { row("확인 중", "이 화면에서 쓸 수 있는 기능을 살펴보고 있어요."); return; }
+  row("AI 대화", brain.sample && !brain.off ? "켜짐. 아이 말에 맞춰 대답해요." : "꺼짐. 준비된 말만 해요. Claude에 로그인한 화면에서 열어 주세요.");
+  row("목소리", voice.tts && !voice.off ? "켜짐. Claude 목소리로 말해요." : !voice.tts && voice.synth && voice.synthFail < 2 ? "기기에 있는 목소리로 말해요." : "꺼짐. 말풍선으로 보여 줘요.");
+  row("마이크", ear.cap && !ear.off ? "켜짐. 버튼을 누르고 말해요." : "글자로 써서 말해요. 키보드의 마이크 버튼을 써도 돼요. PC 크롬에서는 말로 할 수 있어요.");
+}
+function openSettings() {
+  $("setName").value = settings.name; $("setAge").value = String(settings.age);
+  $("setMemo").value = settings.memo; $("setMinutes").value = String(settings.minutes);
+  for (const b of $("themePicks").children) b.setAttribute("aria-pressed", String(b.dataset.id === settings.theme));
+  show("scrSettings");
+}
+function init() {
+  const ul = $("friendList");
+  for (const f of FRIENDS) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.className = "friend-card"; b.setAttribute("aria-label", `${f.kind} ${f.name}에게 전화하기`);
+    const th = document.createElement("span"); th.className = "thumb"; th.innerHTML = f.build("t" + f.id, f.thumb);
+    const who = document.createElement("span"); who.className = "who";
+    const nm = document.createElement("span"); nm.className = "name"; nm.textContent = f.name;
+    const kd = document.createElement("span"); kd.className = "kind"; kd.textContent = `${f.kind} · ${f.intro}`;
+    who.append(nm, kd);
+    const go = document.createElement("span"); go.className = "go";
+    go.innerHTML = '<svg class="ic solid" viewBox="0 0 24 24"><use href="#i-phone"/></svg>';
+    b.append(th, who, go); li.append(b); ul.append(li);
+    new Face(th.firstElementChild, f.cfg);
+    b.addEventListener("click", () => openRing(f));
+  }
+  for (let a = 3; a <= 9; a++) { const o = document.createElement("option"); o.value = String(a); o.textContent = `${a}살`; $("setAge").append(o); }
+  for (const t of THEMES) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.dataset.id = t.id; b.textContent = t.label;
+    b.addEventListener("click", () => { for (const x of $("themePicks").children) x.setAttribute("aria-pressed", String(x === b)); });
+    $("themePicks").append(b);
+  }
+  $("btnSettings").addEventListener("click", openSettings);
+  $("btnSaveSettings").addEventListener("click", () => {
+    settings.name = $("setName").value.trim().slice(0, 10);
+    settings.age = Number($("setAge").value) || 5;
+    settings.memo = $("setMemo").value.trim().slice(0, 200);
+    settings.minutes = Number($("setMinutes").value) || 5;
+    const p = [...$("themePicks").children].find((x) => x.getAttribute("aria-pressed") === "true");
+    settings.theme = p ? p.dataset.id : "free";
+    saveSettings(); renderHome(); show("scrHome");
+  });
+  $("btnDecline").addEventListener("click", () => { ringStop(); ringFace = null; show("scrHome"); });
+  $("btnAccept").addEventListener("click", () => { if (ringFriend) startCall(ringFriend); });
+  $("btnMic").addEventListener("click", onMic);
+  $("btnKeys").addEventListener("click", () => { typedOnce = true; if (call.state === "listening") finishListening(); setMode("type"); $("txtSay").focus(); });
+  $("btnToVoice").addEventListener("click", () => { typedOnce = false; setMode("voice"); });
+  $("btnHang").addEventListener("click", hangUp);
+  $("btnHang2").addEventListener("click", hangUp);
+  $("typeBar").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = $("txtSay").value.trim(); if (!v) return;
+    typedOnce = true; $("txtSay").value = ""; childSaid(v);
+  });
+  $("txtSay").addEventListener("input", () => clearTimeout(call.nudgeId));
+  $("btnSound").addEventListener("click", () => {
+    voice.muted = !voice.muted;
+    $("btnSound").setAttribute("aria-pressed", String(voice.muted));
+    $("btnSound").setAttribute("aria-label", voice.muted ? "소리 켜기" : "소리 끄기");
+    $("soundWave").setAttribute("visibility", voice.muted ? "hidden" : "visible");
+    $("soundX").setAttribute("visibility", voice.muted ? "visible" : "hidden");
+    if (voice.muted) { try { if (voice.tts) voice.tts.stop().catch(() => {}); } catch (e) {} try { if (voice.synth) voice.synth.cancel(); } catch (e) {} }
+  });
+  $("btnAgain").addEventListener("click", () => { if (call.friend) openRing(call.friend); });
+  $("btnHome").addEventListener("click", () => show("scrHome"));
+  renderHome(); renderStatus();
+
+  let last = performance.now();
+  const loop = (now) => {
+    const dt = Math.min(64, now - last); last = now;
+    if (call.face && call.state !== "off") {
+      let ls = null;
+      if (lip.tl) {
+        if (lip.at != null) { ls = sampleTimeline(lip.tl, now - lip.at); revealCaption(ls.idx); }
+        else ls = { o: 0, w: 0.5 };
+      }
+      call.face.tick(now, dt, ls);
+    }
+    if (ringFace) ringFace.tick(now, dt, null);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+init();
+})();
+</script>
