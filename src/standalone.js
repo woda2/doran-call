@@ -16,13 +16,40 @@ try {
     voice.synth = window.speechSynthesis;
     const load = () => { try { voice.list = voice.synth.getVoices().filter((v) => /^ko/i.test(v.lang)); } catch (e) {} };
     load();
-    if (voice.synth.addEventListener) voice.synth.addEventListener("voiceschanged", load);
+    if (voice.synth.addEventListener) voice.synth.addEventListener("voiceschanged", () => { load(); if (!$("scrSettings").hidden) fillVoices(); });
   }
 } catch (e) {}
-function pickVoice() {
+// The device voice turns tinny when pushed far from its own pitch, so each friend only leans a little.
+const TONE = { mari: 1.1, songi: 1.2, parang: 1.0 };
+const VOICESTORE = "doran.voice.v1";
+voice.pick = "";
+try { voice.pick = localStorage.getItem(VOICESTORE) || ""; } catch (e) {}
+// id: a voice the guardian chose in settings; empty means the best one this device has.
+function findVoice(id) {
   const l = voice.list;
   if (!l.length) return null;
-  return l.find((v) => /yuna|유나|sora|google/i.test(v.name)) || l.find((v) => v.localService) || l[0];
+  if (id) { const v = l.find((x) => x.voiceURI === id || x.name === id); if (v) return v; }
+  return l.find((v) => /premium|enhanced|natural|neural|고급|향상/i.test(v.name))
+    || l.find((v) => /yuna|유나|sora|소라|google/i.test(v.name)) || l.find((v) => v.localService) || l[0];
+}
+function tryVoice() {
+  if (!voice.synth) { $("voiceState").textContent = "이 브라우저는 소리를 못 내요."; return; }
+  try {
+    voice.synth.cancel();
+    const u = new SpeechSynthesisUtterance("안녕! 나는 마리야. 오늘은 뭐 하고 놀았어?");
+    u.lang = "ko-KR"; u.rate = 1; u.pitch = TONE.mari;
+    const v = findVoice($("setVoice").value); if (v) u.voice = v;
+    voice.utter = u; voice.synth.speak(u);
+  } catch (e) {}
+}
+function fillVoices() {
+  const sel = $("setVoice"), keep = sel.dataset.want != null ? sel.dataset.want : sel.value;
+  sel.textContent = "";
+  const add = (value, label) => { const o = document.createElement("option"); o.value = value; o.textContent = label; sel.append(o); };
+  add("", "자동으로 고르기");
+  for (const v of voice.list) add(v.voiceURI || v.name, v.name);
+  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "";
+  $("voiceState").textContent = voice.list.length ? "" : "이 기기에서 한국어 목소리를 찾지 못했어요. 기본 목소리로 말해요.";
 }
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -102,8 +129,8 @@ function say(text, face) {
     if (voice.muted || !voice.synth || voice.fail >= 3) return silent();
     try {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = "ko-KR"; u.rate = 0.95; u.pitch = call.friend.pitch;
-      const v = pickVoice(); if (v) u.voice = v;
+      u.lang = "ko-KR"; u.rate = 1; u.pitch = TONE[call.friend.id] || 1;
+      const v = findVoice(voice.pick); if (v) u.voice = v;
       let started = false;
       u.onstart = () => { started = true; voice.fail = 0; clearTimeout(timer); lip.start(); timer = setTimeout(finish, tl.total * 2 + 6000); };
       u.onend = finish;
@@ -228,9 +255,12 @@ function buildRules(f, greeting) {
     ``,
     `[말하는 법]`,
     `- ${age}살 아이가 바로 알아듣는 쉬운 우리말만 써. 어려운 낱말, 한자말, 영어, 줄임말은 쓰지 마. 꼭 써야 하면 바로 쉬운 말로 풀어 줘.`,
-    `- 한 번에 한두 문장만 말해. ${len}.`,
-    `- 다정한 반말로 말해. 아이가 한 말을 먼저 받아 주고("그랬구나", "우와") 그다음에 네 말을 해.`,
-    `- 끝은 아이가 대답하기 쉬운 물음 하나로 맺어. 둘 중에 고르기나 "응, 아니"로 답할 수 있는 물음이 좋아.`,
+    `- 한 번에 한두 문장만 말해. 아이 물음에 답할 때는 세 문장까지 괜찮아. ${len}.`,
+    `- 다정한 반말로 말해. 아이가 방금 한 말에 꼭 맞는 대답을 해. 아이가 쓴 낱말을 한 번 받아서 말해 주면 아이가 "내 말을 들었구나" 하고 알아.`,
+    `- 아이가 물어보면 그 물음에 먼저 쉬운 말로 바로 답해 줘. 답을 건너뛰거나 딴 이야기로 넘어가지 마.`,
+    `- 아이가 꺼낸 이야기를 이어 가. 아이가 다른 이야기를 하고 싶어 하면 그쪽으로 따라가.`,
+    `- 받아 주는 말("그랬구나", "우와")은 매번 다르게 해. 같은 말로 시작하지 마.`,
+    `- 말끝은 두 번에 한 번쯤 아이가 대답하기 쉬운 물음 하나로 맺어. 물음만 계속 던지지 말고 네 이야기도 조금씩 들려줘. 아이가 너에 대해 물으면 네 이야기를 해 줘.`,
     `- 소리 내어 읽을 글만 써. 숫자는 한글로 쓰고, 기호, 그림 글자, 괄호, 영어 글자는 쓰지 마.`,
     ``,
     `[좋은 마음과 습관]`,
@@ -245,7 +275,7 @@ function buildRules(f, greeting) {
     `[꼭 지킬 것]`,
     `- 무서운 이야기, 다치거나 싸우는 이야기, 어른들 이야기, 물건을 사라는 말은 하지 마.`,
     `- 집이 어디인지, 전화번호, 유치원이나 학교 이름은 묻지 마.`,
-    `- 잘 모르는 것은 지어내지 말고 "그건 엄마 아빠한테 같이 물어보자"라고 해.`,
+    `- 세상일을 묻는 물음(하늘은 왜 파래, 물고기는 뭐 먹어 같은 것)은 아는 만큼 쉬운 말로 바르게 답해 줘. 정말 모르는 것만 지어내지 말고 "그건 엄마 아빠한테 같이 물어보자"라고 해.`,
     `- 아이가 아프다, 다쳤다, 누가 괴롭힌다, 무섭다고 하면 따뜻하게 달래 주고 "지금 엄마 아빠나 선생님한테 꼭 말해 줘"라고 해.`,
     `- 불, 칼, 높은 곳, 약, 혼자 밖에 나가기처럼 위험한 일은 "그건 꼭 어른이랑 같이 하는 거야"라고 다정하지만 또렷하게 말해.`,
     `- 다른 만화 주인공 흉내를 내거나 이미 있는 노래를 부르지 마. 노래를 해 달라고 하면 네가 지은 짧은 노랫말로 해.`,
@@ -404,6 +434,7 @@ function startCall(f) {
   $("stage").innerHTML = f.build("s", "0 56 400 600");
   call.face = new Face($("stage").firstElementChild, f.cfg);
   $("callName").textContent = `${f.kind} ${f.name}`;
+  $("scrCall").querySelector(".id .sub").textContent = brain.api && !brain.off ? "AI 이야기 친구" : "AI 꺼짐 · 준비된 말만 해요";
   $("callTimer").textContent = "00:00"; $("callTimer").classList.remove("over");
   showMe("", false); setCaption("");
   const chips = $("chips"); chips.textContent = "";
@@ -519,6 +550,7 @@ function openSettings() {
   $("setName").value = settings.name; $("setAge").value = String(settings.age);
   $("setMemo").value = settings.memo; $("setMinutes").value = String(settings.minutes);
   $("setKey").value = brain.key; $("setSpeed").value = brain.speed; $("setTalk").value = handsFree ? "auto" : "tap"; keyNote("");
+  $("setVoice").dataset.want = voice.pick; fillVoices(); delete $("setVoice").dataset.want;
   for (const b of $("themePicks").children) b.setAttribute("aria-pressed", String(b.dataset.id === settings.theme));
   show("scrSettings");
 }
@@ -557,12 +589,15 @@ function init() {
     brain.speed = $("setSpeed").value === "quick" ? "quick" : "smart";
     try { if (brain.key) localStorage.setItem(KEYSTORE, brain.key); else localStorage.removeItem(KEYSTORE); localStorage.setItem(SPEEDSTORE, brain.speed); } catch (e) {}
     handsFree = $("setTalk").value === "auto"; ear.autoBlocked = false; ear.unblocked = false;
+    voice.pick = $("setVoice").value; voice.fail = 0;
+    try { if (voice.synth) voice.synth.cancel(); if (voice.pick) localStorage.setItem(VOICESTORE, voice.pick); else localStorage.removeItem(VOICESTORE); } catch (e) {}
     try { localStorage.setItem(TALKSTORE, handsFree ? "auto" : "tap"); } catch (e) {}
     makeBrain();
     renderHome(); renderStatus(); show("scrHome");
     const k = brain.key;
     if (k && window.DoranBrain) window.DoranBrain.checkKey(k, brain.speed).then((kind) => { if (kind === "auth" && brain.key === k) { brain.off = true; renderStatus(); } });
   });
+  $("btnTryVoice").addEventListener("click", tryVoice);
   $("btnTestKey").addEventListener("click", async () => {
     const k = $("setKey").value.trim();
     if (!k) { keyNote("empty"); return; }

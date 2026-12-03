@@ -18,7 +18,14 @@ const keyFields = `
       <label for="setTalk">말하는 방법</label>
       <select id="setTalk"><option value="tap">노란 버튼을 누르고 말하기</option><option value="auto">버튼 없이 자동으로 듣기</option></select>
       <small>버튼을 누르고 말하면, 말이 끝났을 때 알아서 친구에게 전해져요.</small>
-    </div>    <div class="field">
+    </div>
+    <div class="field">
+      <label for="setVoice">목소리</label>
+      <select id="setVoice"></select>
+      <small>기기에 들어 있는 한국어 목소리예요. 기기 설정에서 음성을 더 받으면 여기에 나와요.</small>
+      <div class="keyrow"><button class="secondary" id="btnTryVoice" type="button">들어 보기</button><span id="voiceState" role="status"></span></div>
+    </div>
+    <div class="field">
       <label for="setKey">Claude API 키</label>
       <input id="setKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-...">
       <small>AI 대화에 필요해요. 이 기기에만 저장되고, 대화할 때 Anthropic으로만 보내요. 여럿이 쓰는 기기에는 넣지 마세요.</small>
