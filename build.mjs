@@ -1,6 +1,7 @@
 // Builds index.html: one self-contained page, served as-is by GitHub Pages or any static host.
 // Drawings, face engine and styles come from src/artifact.html (the Claude artifact version);
-// the voice, ears and Claude API parts come from src/standalone.js and src/brain.js.
+// the voice, ears and Claude API parts come from src/standalone.js and src/brain.js,
+// and the live voice line (OpenAI realtime) from src/realtime.js.
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -20,7 +21,26 @@ const keyFields = `
       <small>버튼을 누르고 말하면, 말이 끝났을 때 알아서 친구에게 전해져요.</small>
     </div>
     <div class="field">
-      <label for="setVoice">목소리</label>
+      <label for="setOaKey">OpenAI API 키</label>
+      <input id="setOaKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-...">
+      <small>넣으면 친구가 사람 같은 목소리로 바로 듣고 대답해요. ChatGPT와 같은 계정으로 platform.openai.com에서 만들어요. 통화 소리가 OpenAI로 보내지고 쓴 만큼 요금이 나와요. 키는 이 기기에만 저장돼요. 여럿이 쓰는 기기에는 넣지 마세요.</small>
+      <div class="keyrow"><button class="secondary" id="btnTestOa" type="button">연결 확인</button><span id="oaState" role="status"></span></div>
+      <div class="elvoices">
+        <div class="elrow"><label for="oaVoice_mari">마리</label><select id="oaVoice_mari"></select><button class="secondary" id="oaTry_mari" type="button">들어 보기</button></div>
+        <div class="elrow"><label for="oaVoice_songi">송이</label><select id="oaVoice_songi"></select><button class="secondary" id="oaTry_songi" type="button">들어 보기</button></div>
+        <div class="elrow"><label for="oaVoice_parang">파랑이</label><select id="oaVoice_parang"></select><button class="secondary" id="oaTry_parang" type="button">들어 보기</button></div>
+      </div>
+    </div>
+    <div class="field">
+      <label for="setOaModel">OpenAI 통화 방식</label>
+      <select id="setOaModel"><option value="quick">가볍게 (요금이 적어요)</option><option value="smart">더 똑똑하게 (요금이 더 나와요)</option></select>
+    </div>
+    <details class="more" id="moreWays">
+    <summary>다른 방법으로 연결하기</summary>
+    <div class="more-body">
+    <small>OpenAI 키가 없을 때 쓰는 방법이에요. OpenAI 키를 넣었다면 아래는 비워 두어도 돼요.</small>
+    <div class="field">
+      <label for="setVoice">기기 목소리</label>
       <select id="setVoice"></select>
       <small>기기에 들어 있는 한국어 목소리예요. 기기 설정에서 음성을 더 받으면 여기에 나와요.</small>
       <div class="keyrow"><button class="secondary" id="btnTryVoice" type="button">들어 보기</button><span id="voiceState" role="status"></span></div>
@@ -50,6 +70,8 @@ const keyFields = `
       <label for="setSpeed">대답하는 방식</label>
       <select id="setSpeed"><option value="smart">더 똑똑하게 (조금 기다려요)</option><option value="quick">더 빠르게</option></select>
     </div>
+    </div>
+    </details>
     `;
 const anchor = '<button class="primary" id="btnSaveSettings"';
 if (!markup.includes(anchor)) throw new Error("settings anchor not found");
@@ -69,6 +91,10 @@ const extraCss = `
 .elrow .secondary{flex:none;padding:8px 12px;font-size:.95rem}
 .keyrow .secondary{padding:8px 16px;font-size:1rem}
 .keyrow span{color:var(--ink-soft);font-size:.9rem;flex:1;min-width:10em;overflow-wrap:anywhere}
+.more{border-top:2px dashed var(--line);padding-top:12px}
+.more summary{font-family:var(--font-display);font-size:1.05rem;cursor:pointer;padding:4px 0}
+.more-body{display:flex;flex-direction:column;gap:18px;margin-top:12px}
+.more-body>small{color:var(--ink-soft);font-size:.85rem}
 `;
 
 const bundled = await build({
@@ -76,7 +102,7 @@ const bundled = await build({
   platform: "browser", target: "es2020", minify: true, write: false, legalComments: "none",
 });
 const brainJs = bundled.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
-const standalone = readFileSync("src/standalone.js", "utf8");
+const standalone = readFileSync("src/standalone.js", "utf8") + readFileSync("src/realtime.js", "utf8") + "init();\n})();\n";
 
 const html = `<!doctype html>
 <html lang="ko">
