@@ -806,7 +806,10 @@ function init() {
     $("themePicks").append(b);
   }
   $("btnSettings").addEventListener("click", openSettings);
-  $("btnSaveSettings").addEventListener("click", () => {
+  // Each part saves on its own, so a problem in one can never keep the guardian on this screen.
+  const step = (fn) => { try { fn(); } catch (e) { if (window.__oops) window.__oops("저장: " + ((e && e.message) || e)); } };
+  const saveAll = () => {
+   step(() => {
     settings.name = $("setName").value.trim().slice(0, 10);
     settings.age = Number($("setAge").value) || 5;
     settings.memo = $("setMemo").value.trim().slice(0, 200);
@@ -814,6 +817,8 @@ function init() {
     const p = [...$("themePicks").children].find((x) => x.getAttribute("aria-pressed") === "true");
     settings.theme = p ? p.dataset.id : "free";
     saveSettings();
+   });
+   step(() => {
     brain.key = $("setKey").value.trim();
     brain.speed = $("setSpeed").value === "quick" ? "quick" : "smart";
     try { if (brain.key) localStorage.setItem(KEYSTORE, brain.key); else localStorage.removeItem(KEYSTORE); localStorage.setItem(SPEEDSTORE, brain.speed); } catch (e) {}
@@ -822,20 +827,28 @@ function init() {
     try { if (voice.synth) voice.synth.cancel(); if (voice.pick) localStorage.setItem(VOICESTORE, voice.pick); else localStorage.removeItem(VOICESTORE); } catch (e) {}
     try { localStorage.setItem(TALKSTORE, handsFree ? "auto" : "tap"); } catch (e) {}
     makeBrain();
+   });
+   step(() => {
     cloud.key = $("setElKey").value.trim(); cloud.model = $("setElModel").value === "quick" ? "quick" : "rich";
     if (!cloud.key) cloud.voices = {};
     else if (cloud.list.length) for (const f of FRIENDS) cloud.voices[f.id] = $("elVoice_" + f.id).value;
     cloud.fails = 0; cloud.problem = ""; saveCloud();
-    readOaForm();
     if (cloud.key && !cloudChosen() && !cloud.list.length) { // a key was saved without picking voices: pick some so the AI voice is on
       const ek = cloud.key;
       elListVoices(ek).then((list) => { if (cloud.key !== ek) return; cloud.list = list; cloud.voices = elSuggest(list); saveCloud(); renderStatus(); })
         .catch((e) => { if (cloud.key === ek) { cloud.problem = String((e && e.message) || e); renderStatus(); } });
     }
-    renderHome(); renderStatus(); show("scrHome");
+   });
+   step(readOaForm);
+   step(() => { renderHome(); renderStatus(); });
+   show("scrHome");
+   step(() => {
     const k = brain.key;
-    if (k && window.DoranBrain) window.DoranBrain.checkKey(k, brain.speed).then((kind) => { if (kind === "auth" && brain.key === k) { brain.off = true; renderStatus(); } });
-  });
+    if (k && window.DoranBrain) window.DoranBrain.checkKey(k, brain.speed).then((kind) => { if (kind === "auth" && brain.key === k) { brain.off = true; renderStatus(); } }).catch(() => {});
+   });
+  };
+  $("btnSaveSettings").addEventListener("click", saveAll);
+  $("btnSaveTop").addEventListener("click", saveAll);
   $("btnTestOa").addEventListener("click", () => oaProbe(FRIENDS[0]));
   for (const f of FRIENDS) $("oaTry_" + f.id).addEventListener("click", () => oaProbe(f));
   $("btnTryVoice").addEventListener("click", tryVoice);

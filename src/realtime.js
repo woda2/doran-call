@@ -464,7 +464,8 @@ async function oaProbe(f) {
       oaNote(`${f.name}가 인사하고 있어요.`);
       await heard;
     } finally { clearTimeout(guard); clearTimeout(endId); }
-    oaNote(`연결됐어요. ${f.name}의 인사가 들렸다면 저장을 눌러 주세요. (${open.model})`);
+    readOaForm(); renderStatus(); // it works, so keep it: the guardian need not find the save button for the key to count
+    oaNote(`연결됐어요. 키를 저장했어요. ${f.name}의 인사가 안 들렸다면 음량을 확인해 주세요. (${open.model})`);
   } catch (e) { oaNote(String((e && e.message) || e) + "."); }
   oaShut(line, stream);
   oaProbing = false;

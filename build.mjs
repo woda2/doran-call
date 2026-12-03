@@ -4,6 +4,7 @@
 // and the live voice line (OpenAI realtime) from src/realtime.js.
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
+import { execSync } from "node:child_process";
 
 const art = readFileSync("src/artifact.html", "utf8");
 const MARK = "/* ================= capabilities ================= */";
@@ -76,6 +77,15 @@ const keyFields = `
 const anchor = '<button class="primary" id="btnSaveSettings"';
 if (!markup.includes(anchor)) throw new Error("settings anchor not found");
 markup = markup.replace(anchor, keyFields + anchor);
+const head = "<h2>보호자 설정</h2>";
+if (!markup.includes(head)) throw new Error("settings heading not found");
+markup = markup.replace(head, '<div class="sethead">' + head + '<button class="secondary" id="btnSaveTop" type="button">저장</button></div>');
+// Shown on the home screen so a screenshot tells which build a phone is really running (pages get cached).
+let version = "dev";
+try { version = String(Number(execSync("git rev-list --count HEAD", { encoding: "utf8" }).trim()) + 1); } catch (e) {}
+const grown = "<strong>보호자께</strong>";
+if (!markup.includes(grown)) throw new Error("guardian note not found");
+markup = markup.replace(grown, `<strong>보호자께 <span class="ver">· 버전 ${version}</span></strong>`);
 const friends = '<ul class="friends" id="friendList"></ul>';
 if (!markup.includes(friends)) throw new Error("home anchor not found");
 markup = markup.replace(friends, '<p class="notice" id="noticeLine" role="status" hidden></p>\n    ' + friends);
@@ -91,6 +101,10 @@ const extraCss = `
 .elrow .secondary{flex:none;padding:8px 12px;font-size:.95rem}
 .keyrow .secondary{padding:8px 16px;font-size:1rem}
 .keyrow span{color:var(--ink-soft);font-size:.9rem;flex:1;min-width:10em;overflow-wrap:anywhere}
+.sethead{position:sticky;top:-22px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg);padding:30px 0 8px;margin:-30px 0 -8px}
+.sethead .secondary{flex:none;padding:8px 20px;font-size:1rem}
+.ver{font-weight:400;color:var(--ink-soft);font-size:.85rem}
+#errLine{position:fixed;left:8px;right:8px;top:8px;z-index:99;margin:0;background:#FFF3EF;color:#7A1C0C;border:2px solid #E2725B;border-radius:12px;padding:8px 12px;font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
 .more{border-top:2px dashed var(--line);padding-top:12px}
 .more summary{font-family:var(--font-display);font-size:1.05rem;cursor:pointer;padding:4px 0}
 .more-body{display:flex;flex-direction:column;gap:18px;margin-top:12px}
@@ -108,7 +122,7 @@ const html = `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
 <title>도란도란 전화</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
@@ -121,6 +135,14 @@ img{max-width:100%}
 ${css}${extraCss}</style>
 </head>
 <body>
+<p id="errLine" role="alert" hidden></p>
+<script>
+// A problem in the page's own code is shown on the screen, so a screenshot is enough to find it. Tap the line to hide it.
+window.__oops = function (m) { try { var el = document.getElementById("errLine"); el.textContent = "문제가 생겼어요. 이 화면을 캡처해 두면 고치는 데 도움이 돼요: " + String(m).slice(0, 220); el.hidden = false; } catch (e) {} };
+window.addEventListener("error", function (e) { if (e && e.message) window.__oops(e.message + " @" + (e.lineno || 0) + ":" + (e.colno || 0)); });
+window.addEventListener("unhandledrejection", function (e) { var r = e.reason, m = String((r && (r.name + ": " + r.message)) || r); if (!/AbortError|NotAllowedError|play\(\)|interrupted/.test(m)) window.__oops(m); });
+document.getElementById("errLine").onclick = function () { this.hidden = true; };
+</script>
 ${markup.replace(/<title>[^<]*<\/title>\s*/, "").replace(/<meta name="claude:viewport-fit-sides"[^>]*>\s*/, "").replace(/<link rel="stylesheet"[^>]*>\s*/, "")}
 <script>${brainJs}</script>
 <script>

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
 <title>도란도란 전화</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
@@ -195,6 +195,10 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 .elrow .secondary{flex:none;padding:8px 12px;font-size:.95rem}
 .keyrow .secondary{padding:8px 16px;font-size:1rem}
 .keyrow span{color:var(--ink-soft);font-size:.9rem;flex:1;min-width:10em;overflow-wrap:anywhere}
+.sethead{position:sticky;top:-22px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg);padding:30px 0 8px;margin:-30px 0 -8px}
+.sethead .secondary{flex:none;padding:8px 20px;font-size:1rem}
+.ver{font-weight:400;color:var(--ink-soft);font-size:.85rem}
+#errLine{position:fixed;left:8px;right:8px;top:8px;z-index:99;margin:0;background:#FFF3EF;color:#7A1C0C;border:2px solid #E2725B;border-radius:12px;padding:8px 12px;font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
 .more{border-top:2px dashed var(--line);padding-top:12px}
 .more summary{font-family:var(--font-display);font-size:1.05rem;cursor:pointer;padding:4px 0}
 .more-body{display:flex;flex-direction:column;gap:18px;margin-top:12px}
@@ -202,6 +206,14 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 </style>
 </head>
 <body>
+<p id="errLine" role="alert" hidden></p>
+<script>
+// A problem in the page's own code is shown on the screen, so a screenshot is enough to find it. Tap the line to hide it.
+window.__oops = function (m) { try { var el = document.getElementById("errLine"); el.textContent = "문제가 생겼어요. 이 화면을 캡처해 두면 고치는 데 도움이 돼요: " + String(m).slice(0, 220); el.hidden = false; } catch (e) {} };
+window.addEventListener("error", function (e) { if (e && e.message) window.__oops(e.message + " @" + (e.lineno || 0) + ":" + (e.colno || 0)); });
+window.addEventListener("unhandledrejection", function (e) { var r = e.reason, m = String((r && (r.name + ": " + r.message)) || r); if (!/AbortError|NotAllowedError|play()|interrupted/.test(m)) window.__oops(m); });
+document.getElementById("errLine").onclick = function () { this.hidden = true; };
+</script>
 
 
 <div class="app">
@@ -215,7 +227,7 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
     <p class="notice" id="noticeLine" role="status" hidden></p>
     <ul class="friends" id="friendList"></ul>
     <div class="grown">
-      <strong>보호자께</strong>
+      <strong>보호자께 <span class="ver">· 버전 6</span></strong>
       <p>친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</p>
       <ul class="status" id="statusList">
         <li><span class="k">확인 중</span><span>이 화면에서 쓸 수 있는 기능을 살펴보고 있어요.</span></li>
@@ -224,7 +236,7 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
   </section>
 
   <section class="screen settings" id="scrSettings" hidden>
-    <h2>보호자 설정</h2>
+    <div class="sethead"><h2>보호자 설정</h2><button class="secondary" id="btnSaveTop" type="button">저장</button></div>
     <div class="row2">
       <div class="field">
         <label for="setName">아이 이름</label>
@@ -1570,7 +1582,10 @@ function init() {
     $("themePicks").append(b);
   }
   $("btnSettings").addEventListener("click", openSettings);
-  $("btnSaveSettings").addEventListener("click", () => {
+  // Each part saves on its own, so a problem in one can never keep the guardian on this screen.
+  const step = (fn) => { try { fn(); } catch (e) { if (window.__oops) window.__oops("저장: " + ((e && e.message) || e)); } };
+  const saveAll = () => {
+   step(() => {
     settings.name = $("setName").value.trim().slice(0, 10);
     settings.age = Number($("setAge").value) || 5;
     settings.memo = $("setMemo").value.trim().slice(0, 200);
@@ -1578,6 +1593,8 @@ function init() {
     const p = [...$("themePicks").children].find((x) => x.getAttribute("aria-pressed") === "true");
     settings.theme = p ? p.dataset.id : "free";
     saveSettings();
+   });
+   step(() => {
     brain.key = $("setKey").value.trim();
     brain.speed = $("setSpeed").value === "quick" ? "quick" : "smart";
     try { if (brain.key) localStorage.setItem(KEYSTORE, brain.key); else localStorage.removeItem(KEYSTORE); localStorage.setItem(SPEEDSTORE, brain.speed); } catch (e) {}
@@ -1586,20 +1603,28 @@ function init() {
     try { if (voice.synth) voice.synth.cancel(); if (voice.pick) localStorage.setItem(VOICESTORE, voice.pick); else localStorage.removeItem(VOICESTORE); } catch (e) {}
     try { localStorage.setItem(TALKSTORE, handsFree ? "auto" : "tap"); } catch (e) {}
     makeBrain();
+   });
+   step(() => {
     cloud.key = $("setElKey").value.trim(); cloud.model = $("setElModel").value === "quick" ? "quick" : "rich";
     if (!cloud.key) cloud.voices = {};
     else if (cloud.list.length) for (const f of FRIENDS) cloud.voices[f.id] = $("elVoice_" + f.id).value;
     cloud.fails = 0; cloud.problem = ""; saveCloud();
-    readOaForm();
     if (cloud.key && !cloudChosen() && !cloud.list.length) { // a key was saved without picking voices: pick some so the AI voice is on
       const ek = cloud.key;
       elListVoices(ek).then((list) => { if (cloud.key !== ek) return; cloud.list = list; cloud.voices = elSuggest(list); saveCloud(); renderStatus(); })
         .catch((e) => { if (cloud.key === ek) { cloud.problem = String((e && e.message) || e); renderStatus(); } });
     }
-    renderHome(); renderStatus(); show("scrHome");
+   });
+   step(readOaForm);
+   step(() => { renderHome(); renderStatus(); });
+   show("scrHome");
+   step(() => {
     const k = brain.key;
-    if (k && window.DoranBrain) window.DoranBrain.checkKey(k, brain.speed).then((kind) => { if (kind === "auth" && brain.key === k) { brain.off = true; renderStatus(); } });
-  });
+    if (k && window.DoranBrain) window.DoranBrain.checkKey(k, brain.speed).then((kind) => { if (kind === "auth" && brain.key === k) { brain.off = true; renderStatus(); } }).catch(() => {});
+   });
+  };
+  $("btnSaveSettings").addEventListener("click", saveAll);
+  $("btnSaveTop").addEventListener("click", saveAll);
   $("btnTestOa").addEventListener("click", () => oaProbe(FRIENDS[0]));
   for (const f of FRIENDS) $("oaTry_" + f.id).addEventListener("click", () => oaProbe(f));
   $("btnTryVoice").addEventListener("click", tryVoice);
@@ -2130,7 +2155,8 @@ async function oaProbe(f) {
       oaNote(`${f.name}가 인사하고 있어요.`);
       await heard;
     } finally { clearTimeout(guard); clearTimeout(endId); }
-    oaNote(`연결됐어요. ${f.name}의 인사가 들렸다면 저장을 눌러 주세요. (${open.model})`);
+    readOaForm(); renderStatus(); // it works, so keep it: the guardian need not find the save button for the key to count
+    oaNote(`연결됐어요. 키를 저장했어요. ${f.name}의 인사가 안 들렸다면 음량을 확인해 주세요. (${open.model})`);
   } catch (e) { oaNote(String((e && e.message) || e) + "."); }
   oaShut(line, stream);
   oaProbing = false;
