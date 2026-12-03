@@ -145,6 +145,9 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 .friend .wave{transform-box:fill-box;transform-origin:80% 8%;animation:flap 2.6s ease-in-out infinite}
 .friend .wave.r{transform-origin:20% 8%;animation-name:flapr}
 .friend .bubble{animation:rise var(--d,7s) linear var(--w,0s) infinite}
+.friend .twinkle{transform-box:fill-box;transform-origin:center;animation:twinkle 2.6s ease-in-out var(--w,0s) infinite}
+.friend .drift{transform-box:fill-box;transform-origin:60% 0;animation:drift 5.5s ease-in-out infinite}
+.friend .hi{transform-box:fill-box;transform-origin:100% 100%;animation:hi 1.5s ease-in-out infinite}
 .friend .snow{animation:fall var(--d,8s) linear var(--w,0s) infinite}
 .friend .swim{animation:swim 14s linear infinite}
 .friend .fx{opacity:0;transition:opacity .25s;animation:floaty 1.8s ease-in-out infinite}
@@ -161,6 +164,9 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 @keyframes flap{50%{transform:rotate(12deg)}}
 @keyframes flapr{50%{transform:rotate(-12deg)}}
 @keyframes rise{to{transform:translateY(-760px)}}
+@keyframes twinkle{0%,100%{opacity:.15;transform:scale(.55)}50%{opacity:1;transform:scale(1)}}
+@keyframes drift{50%{transform:rotate(3deg)}}
+@keyframes hi{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(10deg)}}
 @keyframes fall{to{transform:translateY(740px)}}
 @keyframes swim{from{transform:translateX(-80px)}to{transform:translateX(480px)}}
 @keyframes floaty{50%{transform:translateY(-8px)}}
@@ -170,7 +176,7 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 @keyframes micpulse{0%{box-shadow:0 0 0 0 var(--sun-ring)}100%{box-shadow:0 0 0 26px var(--v-clear)}}
 @keyframes hear{to{transform:scale(1.08)}}
 @media (prefers-reduced-motion: reduce){
-  .friend .bob,.friend .sway,.friend .wave,.friend .bubble,.friend .snow,.friend .swim,.friend .fx,
+  .friend .bob,.friend .sway,.friend .wave,.friend .bubble,.friend .snow,.friend .swim,.friend .fx,.friend .twinkle,.friend .drift,.friend .hi,
   .ring-portrait,.round.yes,.call .mic{animation:none!important}
 }
 </style>
@@ -353,7 +359,23 @@ function fxLayer() {
 }
 function rig(p, c) {
   const eye = (side, x) => {
-    const sg = side === "l" ? -1 : 1;
+    const sg = side === "l" ? -1 : 1, R = c.pr, n = (v) => v.toFixed(1);
+    const lid = `M${-c.erx} ${n(-c.ery * 0.3)} A${c.erx} ${c.ery} 0 0 1 ${c.erx} ${n(-c.ery * 0.3)}`;
+    if (c.sparkle) return `<g transform="translate(${x} ${c.eyeY})">
+      <g class="eye-open">
+        <ellipse rx="${c.erx}" ry="${c.ery}" fill="#fff"/>
+        <path d="${lid} Q0 ${n(-c.ery * 0.5)} ${-c.erx} ${n(-c.ery * 0.3)}Z" fill="${c.eyeLine}" opacity=".12"/>
+        <g class="pupil"><circle r="${R}" fill="url(#${p}ir)" stroke="${c.irisEdge}" stroke-width="1.5"/><circle r="${n(R * 0.48)}" fill="#17182B"/>
+          <ellipse cy="${n(R * 0.56)}" rx="${n(R * 0.6)}" ry="${n(R * 0.26)}" fill="${c.iris2}" opacity=".75"/>
+          <circle cx="${n(-R * 0.38)}" cy="${n(-R * 0.42)}" r="${n(R * 0.34)}" fill="#fff"/>
+          <circle cx="${n(R * 0.46)}" cy="${n(R * 0.08)}" r="${n(R * 0.15)}" fill="#fff" opacity=".9"/></g>
+        <ellipse rx="${c.erx}" ry="${c.ery}" fill="none" stroke="${c.eyeLine}" stroke-width="2" opacity=".5"/>
+        <path d="${lid}" fill="none" stroke="${c.eyeLine}" stroke-width="5" stroke-linecap="round"/>
+        <path d="M${sg * c.erx} ${n(-c.ery * 0.3)} q${sg * 8} -2 ${sg * 11} -9M${n(sg * c.erx * 0.84)} ${n(-c.ery * 0.6)} q${sg * 6} -4 ${sg * 7} -11" fill="none" stroke="${c.eyeLine}" stroke-width="3.2" stroke-linecap="round"/>
+      </g>
+      <g class="eye-arc" visibility="hidden" fill="none" stroke="${c.eyeLine}" stroke-linecap="round">
+        <path d="M${-c.erx} 5 Q0 ${-c.ery} ${c.erx} 5" stroke-width="5.5"/><path d="M${sg * c.erx} 5 q${sg * 7} -1 ${sg * 9} -7" stroke-width="3.2"/></g>
+    </g>`;
     return `<g transform="translate(${x} ${c.eyeY})">
       <g class="eye-open">
         <ellipse rx="${c.erx}" ry="${c.ery}" fill="#fff" stroke="${c.eyeLine}" stroke-width="2.5"/>
@@ -366,7 +388,7 @@ function rig(p, c) {
       <path class="eye-arc" d="M${-c.erx} 5 Q0 ${-c.ery} ${c.erx} 5" fill="none" stroke="${c.eyeLine}" stroke-width="5.5" stroke-linecap="round" visibility="hidden"/>
     </g>`;
   };
-  const brow = (side, x) => `<g transform="translate(${x} ${c.browY})"><path class="brow" data-side="${side}" d="M-12 0 Q0 -6 12 0" fill="none" stroke="${c.brow}" stroke-width="5" stroke-linecap="round"/></g>`;
+  const brow = (side, x) => `<g transform="translate(${x} ${c.browY})"><path class="brow" data-side="${side}" d="M-12 0 Q0 -6 12 0" fill="none" stroke="${c.brow}" stroke-width="${c.browW || 5}" stroke-linecap="round"/></g>`;
   let mouth;
   if (c.mouth === "beak") {
     mouth = `<g transform="translate(${c.mx} ${c.my})"><g class="b-sx">
@@ -391,9 +413,10 @@ function rig(p, c) {
       <path class="m-line" fill="none" stroke="${c.mouthLine}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
     </g>`;
   }
-  return `
-    <ellipse class="cheek" cx="${200 - c.cheekDX}" cy="${c.cheekY}" rx="15" ry="9" fill="${c.cheek}"/>
-    <ellipse class="cheek" cx="${200 + c.cheekDX}" cy="${c.cheekY}" rx="15" ry="9" fill="${c.cheek}"/>
+  const [crx, cry] = c.cheekR || [15, 9];
+  return `${c.sparkle ? `<linearGradient id="${p}ir" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.irisEdge}"/><stop offset=".55" stop-color="${c.iris}"/><stop offset="1" stop-color="${c.iris2}"/></linearGradient>` : ""}
+    <ellipse class="cheek" cx="${200 - c.cheekDX}" cy="${c.cheekY}" rx="${crx}" ry="${cry}" fill="${c.cheek}"/>
+    <ellipse class="cheek" cx="${200 + c.cheekDX}" cy="${c.cheekY}" rx="${crx}" ry="${cry}" fill="${c.cheek}"/>
     ${eye("l", 200 - c.eyeDX)}${eye("r", 200 + c.eyeDX)}
     ${brow("l", 200 - c.eyeDX)}${brow("r", 200 + c.eyeDX)}
     ${mouth}`;
@@ -405,42 +428,93 @@ function frame(vb, label, inner) {
   return `<svg class="friend" viewBox="${vb}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${label}" data-face="happy">${inner}</svg>`;
 }
 
-const CFG_MARI = { eyeDX: 36, eyeY: 272, erx: 17, ery: 21, pr: 12, iris: "#2FA8A0", eyeLine: "#4A3A8C", lash: true, browY: 240, brow: "#5B46B0",
-  cheekDX: 56, cheekY: 304, cheek: "#FF8FA3", mouth: "lips", mx: 200, my: 322, mW: 21, mH: 20, mouthLine: "#8C2F45", pivotY: 356 };
+const CFG_MARI = { eyeDX: 38, eyeY: 270, erx: 19, ery: 23, pr: 14.5, iris: "#27A59B", iris2: "#8FF0DD", irisEdge: "#14606B", eyeLine: "#3A2B7A", lash: true, sparkle: true,
+  browY: 236, brow: "#5A44B5", browW: 4, cheekDX: 58, cheekY: 306, cheek: "#FFA3B5", cheekR: [18, 10.5],
+  mouth: "lips", mx: 200, my: 326, mW: 19, mH: 19, mouthLine: "#C2476A", pivotY: 356 };
 function buildMari(p, vb) {
+  const FACE = "M116 252C116 198 150 168 200 168C250 168 284 198 284 252C284 304 254 354 200 358C146 354 116 304 116 252Z";
+  const BANG = "M110 288C90 178 138 98 200 98C262 98 310 178 290 288C290 256 284 232 272 214C264 198 252 180 238 166C226 190 184 212 138 216C130 238 120 262 110 288Z";
+  const pearl = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.3}" r="${(r * 0.32).toFixed(1)}" fill="#fff" stroke="none"/>`;
+  const glint = (x, y, r, w) => `<path class="twinkle" style="--w:${w}s" d="${star(x, y, r, r * 0.3, 4, 0)}"/>`;
   return frame(vb, "인어 마리", `
   <defs>
-    <linearGradient id="${p}bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#84E2DB"/><stop offset=".5" stop-color="#3A9CCB"/><stop offset="1" stop-color="#24539A"/></linearGradient>
-    <linearGradient id="${p}tail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC08F"/><stop offset="1" stop-color="#FF7E93"/></linearGradient>
+    <linearGradient id="${p}bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93EBE0"/><stop offset=".45" stop-color="#43A6D2"/><stop offset="1" stop-color="#24509A"/></linearGradient>
+    <linearGradient id="${p}hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9F86F3"/><stop offset=".5" stop-color="#7E62DB"/><stop offset="1" stop-color="#C47CE0"/></linearGradient>
+    <linearGradient id="${p}cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#AC96F7"/><stop offset="1" stop-color="#7E62DB"/></linearGradient>
+    <linearGradient id="${p}tail" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF7E9D"/><stop offset=".6" stop-color="#FFA08A"/><stop offset="1" stop-color="#FFC59A"/></linearGradient>
+    <linearGradient id="${p}fin" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF9DB6"/><stop offset="1" stop-color="#FFE7CC"/></linearGradient>
+    <linearGradient id="${p}skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBDDC2"/><stop offset="1" stop-color="#F5C9A6"/></linearGradient>
+    <linearGradient id="${p}top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7BE6CF"/><stop offset="1" stop-color="#3DBBA8"/></linearGradient>
+    <clipPath id="${p}fc"><path d="${FACE}"/></clipPath>
   </defs>
   <rect width="400" height="700" fill="url(#${p}bg)"/>
-  <g opacity=".12" fill="#fff"><path d="M60 0H120L40 560H-40Z"/><path d="M190 0H232L212 560H130Z"/><path d="M300 0H372L424 560H330Z"/></g>
-  ${bubbles([[96, 7, 8, -1], [128, 4, 6, -4], [300, 6, 9, -3], [318, 3.5, 7, -6], [224, 5, 10, -8]])}
-  <path d="M0 506Q60 474 122 496T244 488T400 500V700H0Z" fill="#1E4683"/>
-  <g fill="none" stroke-linecap="round"><path d="M82 520v-52M82 492l-18-22M82 480l16-20" stroke="#FF8FA3" stroke-width="9"/><path d="M324 524v-44M324 502l16-20M324 494l-14-16" stroke="#FFB05C" stroke-width="8"/></g>
-  <g class="bob">
-    <g class="sway"><path fill="url(#${p}tail)" d="M262 700V560C296 520 326 470 330 410C304 398 286 372 290 340C312 352 330 364 340 384C348 360 368 344 394 338C398 372 380 402 354 414C352 470 338 526 322 560V700Z"/>
-      <path d="M300 520q10-8 20 0M306 490q10-8 20 0M312 460q9-7 18 0" stroke="#fff" opacity=".5" fill="none" stroke-width="3" stroke-linecap="round"/></g>
-    <g class="tilt"><path fill="#8A6FE0" d="M100 290C80 170 140 92 200 92C260 92 320 170 300 290C326 350 324 440 296 510C280 480 272 440 272 400L128 400C128 440 120 480 104 510C76 440 74 350 100 290Z"/>
-      <path d="M104 330C92 390 96 440 110 480M296 330C308 390 304 440 290 480" stroke="#6F55CC" stroke-width="4" fill="none" stroke-linecap="round"/></g>
-    <path fill="#EDB88F" d="M176 340h48v58q-24 16-48 0z"/>
-    <path fill="#F7CFAB" d="M104 700V560C104 468 138 420 176 402Q200 420 224 402C262 420 296 468 296 560V700Z"/>
-    <path fill="#5FD9C2" d="M126 700V560C128 506 152 486 200 486C248 486 272 506 274 560V700Z"/>
-    <path d="M150 522q12-14 24 0q13-14 26 0q13-14 26 0q12-14 24 0" stroke="#3FBBA6" fill="none" stroke-width="3" stroke-linecap="round"/>
-    <g fill="#FFF8F0" stroke="#EAD9BF" stroke-width="1"><circle cx="178" cy="414" r="4.5"/><circle cx="189" cy="421" r="4.5"/><circle cx="211" cy="421" r="4.5"/><circle cx="222" cy="414" r="4.5"/></g>
-    <path d="M200 418c-9 0-13 8-10 14 3 5 17 5 20 0 3-6-1-14-10-14z" fill="#FF8FA3"/>
+  <g opacity=".13" fill="#fff"><path d="M60 0H120L40 560H-40Z"/><path d="M190 0H232L212 560H130Z"/><path d="M300 0H372L424 560H330Z"/></g>
+  <g class="swim" fill="#EAFBFF" opacity=".4"><path d="M0 150q10-8 20 0q-10 8-20 0zM0 150l-8-6v12z"/><path d="M-44 174q8-6 16 0q-8 6-16 0zM-44 174l-7-5v10z"/></g>
+  ${bubbles([[84, 7, 8, -1], [112, 4, 6, -4], [316, 6, 9, -3], [334, 3.5, 7, -6], [58, 5, 10, -8]])}
+  <path d="M0 522Q70 488 140 506T280 500T400 514V700H0Z" fill="#2B5CA6" opacity=".7"/>
+  <path d="M0 550Q60 522 122 542T244 534T400 548V700H0Z" fill="#1E4683"/>
+  <g class="sway"><path d="M40 566C30 528 50 506 40 462C58 504 40 530 52 566Z" fill="#46C7A6"/></g>
+  <g class="sway"><path d="M356 566C348 534 364 516 356 480C372 514 356 536 366 566Z" fill="#46C7A6"/></g>
+  <g fill="none" stroke-linecap="round"><path d="M72 560v-50M72 534l-17-20M72 522l15-19M55 514v-12M87 503v-10" stroke="#FF8FA3" stroke-width="8"/><path d="M338 562v-42M338 542l15-19M338 534l-13-15" stroke="#FFB05C" stroke-width="7"/></g>
+  <g class="bob"><g transform="translate(20 34) scale(.9)">
     <g class="tilt">
-      <ellipse cx="117" cy="274" rx="10" ry="15" fill="#F2C29B"/><ellipse cx="283" cy="274" rx="10" ry="15" fill="#F2C29B"/>
-      <ellipse cx="200" cy="262" rx="84" ry="90" fill="#F7CFAB"/>
-      ${rig(p, CFG_MARI)}
-      <path d="M195 297q5 4 10 0" stroke="#D99A74" stroke-width="3" fill="none" stroke-linecap="round"/>
-      <path fill="#8A6FE0" d="M114 268C96 160 148 112 200 112C252 112 304 160 286 268C280 228 264 204 244 192C226 216 172 226 142 206C126 222 116 244 114 268Z"/>
-      <path d="M150 150C170 132 212 126 242 140" stroke="#A892F0" stroke-width="6" fill="none" stroke-linecap="round"/>
-      <path d="M158 152Q200 120 242 152" stroke="#FFD95A" stroke-width="5" fill="none" stroke-linecap="round"/>
-      <g fill="#FFF8F0" stroke="#EAD9BF" stroke-width="1"><circle cx="170" cy="142" r="5"/><circle cx="185" cy="134" r="6"/><circle cx="200" cy="129" r="8"/><circle cx="215" cy="134" r="6"/><circle cx="230" cy="142" r="5"/></g>
-      <path d="${star(264, 196, 14, 6.5, 5, 0.3)}" fill="#FFC83D" stroke="#F0A81E" stroke-width="1.5" stroke-linejoin="round"/>
+      <path fill="url(#${p}hair)" d="M200 82C128 82 84 150 94 268C74 320 50 372 72 432C84 466 60 500 62 548C64 586 86 612 104 620C98 588 112 566 126 544L282 544C292 530 298 510 300 492C322 470 336 430 326 384C344 340 318 300 306 268C316 150 272 82 200 82Z"/>
+      <path fill="#553DB3" opacity=".4" d="M128 300C132 400 128 480 126 544L282 544C276 480 270 400 272 300Z"/>
+      <g class="drift"><path fill="url(#${p}hair)" d="M92 300C60 344 40 400 58 452C64 482 44 508 50 544C62 520 84 506 88 478C94 440 84 380 104 330Z"/></g>
+      <g fill="none" stroke-linecap="round"><path d="M96 330C80 380 78 430 92 470C100 500 84 540 86 574M112 350C104 400 110 450 116 490M312 300C324 350 322 400 308 450" stroke="#6248C4" stroke-width="3.5" opacity=".55"/>
+        <path d="M82 400C76 430 82 456 88 476M296 330C304 370 302 410 294 440" stroke="#C9BAFB" stroke-width="3" opacity=".6"/></g>
     </g>
-  </g>${fxLayer()}`);
+    <g transform="translate(-30 0)"><g class="sway">
+      <path fill="url(#${p}tail)" d="M256 700V604C290 572 312 524 316 466L340 466C338 524 328 572 318 612V700Z"/>
+      <path d="M298 560q8-7 16 0q8-7 16 0M304 528q7-6 14 0q7-6 14 0M310 498q6-5 12 0q6-5 12 0M286 600q8-7 16 0q8-7 16 0" stroke="#fff" opacity=".5" fill="none" stroke-width="2.5" stroke-linecap="round"/>
+      <path fill="url(#${p}fin)" d="M328 476C304 452 286 404 290 346C312 360 326 382 332 406C338 380 352 358 378 344C384 392 366 442 328 476Z"/>
+      <path d="M328 468C316 440 304 404 298 368M328 468C330 440 331 424 332 412M328 468C344 438 360 400 372 362" stroke="#fff" opacity=".6" fill="none" stroke-width="2.5" stroke-linecap="round"/>
+    </g></g>
+    <g transform="translate(0 -14)">
+      <path fill="#EFBD98" d="M180 336h40v64q-20 14-40 0z"/>
+      <path fill="#DFA380" opacity=".5" d="M180 336h40v30q-20 20-40 0z"/>
+      <path fill="url(#${p}skin)" d="M148 720V620C146 584 142 552 142 524C134 504 124 484 124 464C130 440 150 428 180 404Q200 418 220 404C250 428 270 440 278 464C288 492 290 540 290 600V720Z"/>
+      <path d="M256 720V604C256 566 254 540 248 520" stroke="#E4AC88" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path fill="url(#${p}top)" d="M146 636V580C146 532 158 504 180 500Q190 510 200 500Q210 510 220 500C242 504 256 532 256 580V636Z"/>
+      <path d="M155 540q9-10 18 0q9-10 18 0q9-10 18 0q9-10 18 0q9-10 18 0M164 566q9-10 18 0q9-10 18 0q9-10 18 0q9-10 18 0M155 592q9-10 18 0q9-10 18 0q9-10 18 0q9-10 18 0q9-10 18 0" stroke="#2FA795" opacity=".8" fill="none" stroke-width="2.5" stroke-linecap="round"/>
+      <path fill="url(#${p}tail)" d="M140 720V612Q200 632 260 612V720Z"/>
+      <path d="M155 656q9-8 18 0q9-8 18 0q9-8 18 0q9-8 18 0q9-8 18 0M164 682q9-8 18 0q9-8 18 0q9-8 18 0q9-8 18 0" stroke="#fff" opacity=".5" fill="none" stroke-width="2.5" stroke-linecap="round"/>
+      <g fill="#FFF8F0" stroke="#EAD9BF" stroke-width="1">${pearl(149, 616, 5)}${pearl(163, 620, 5)}${pearl(177, 623, 5)}${pearl(191, 625, 5)}${pearl(205, 625.5, 5)}${pearl(219, 624, 5)}${pearl(233, 621, 5)}${pearl(247, 617, 5)}</g>
+      <g fill="#FFF8F0" stroke="#EAD9BF" stroke-width="1">${pearl(181, 410, 4.5)}${pearl(189, 416, 4.5)}${pearl(211, 416, 4.5)}${pearl(219, 410, 4.5)}</g>
+      <path d="M200 415c-9 0-13 7-12 13l5 5h14l5-5c1-6-3-13-12-13z" fill="#FF9BB0" stroke="#F0A81E" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M200 418v13M195 419l2 12M205 419l-2 12" stroke="#fff" opacity=".7" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    <g class="tilt">
+      <path d="${FACE}" fill="url(#${p}skin)"/>
+      <g clip-path="url(#${p}fc)"><path d="${BANG}" transform="translate(0 9)" fill="#E3A47F" opacity=".45"/></g>
+      ${rig(p, CFG_MARI)}
+      <path d="M195 300q5 4 10 0" stroke="#DDA07B" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path fill="url(#${p}hair)" d="M122 226C106 268 104 320 110 366C113 390 108 406 98 416C118 416 130 398 130 374C132 330 130 280 138 236Z"/>
+      <path fill="url(#${p}hair)" d="M278 214C294 262 296 316 290 356C287 378 292 392 302 400C282 402 270 386 270 364C268 326 270 280 264 232Z"/>
+      <path d="${BANG}" fill="url(#${p}cap)"/>
+      <g fill="none" stroke-linecap="round"><path d="M234 150C214 180 180 200 142 206M228 138C204 162 172 180 146 184M246 160C258 176 270 198 278 226" stroke="#6248C4" stroke-width="3" opacity=".5"/>
+        <path d="M146 150C168 126 212 116 244 128" stroke="#D5C9FD" stroke-width="7" opacity=".65"/><path d="M118 250C114 290 114 330 118 360M284 250C288 286 288 320 284 346" stroke="#C9BAFB" stroke-width="3" opacity=".6"/></g>
+      <path d="M150 162Q200 120 250 162" stroke="#E79B14" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <path d="M150 160Q200 118 250 160" stroke="#FFD95A" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M200 104c-13 0-21 10-20 22l8 10h24l8-10c1-12-7-22-20-22z" fill="#FF9BB0" stroke="#F0A81E" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M200 108v24M191 110l4 22M209 110l-4 22" stroke="#fff" opacity=".7" stroke-width="2" stroke-linecap="round"/>
+      <g fill="#FFF8F0" stroke="#EAD9BF" stroke-width="1">${pearl(162, 151, 5)}${pearl(176, 142, 5.5)}${pearl(224, 142, 5.5)}${pearl(238, 151, 5)}</g>
+      <path d="${star(272, 204, 15, 7, 5, 0.3)}" fill="#FFC83D" stroke="#F0A81E" stroke-width="1.5" stroke-linejoin="round"/>
+      <circle cx="272" cy="204" r="2.5" fill="#FFF3C4"/>
+    </g>
+    <g transform="translate(0 -14)">
+      <path d="M134 474L120 546" stroke="#F8D3B4" stroke-width="28" stroke-linecap="round" fill="none"/>
+      <path d="M148 502L136 548" stroke="#E4AC88" stroke-width="2.5" stroke-linecap="round" fill="none" opacity=".8"/>
+      <g class="hi">
+        <path d="M120 546L86 456" stroke="#F8D3B4" stroke-width="25" stroke-linecap="round" fill="none"/>
+        <g transform="translate(8 16) rotate(-8 78 440)">
+        <path fill="#F8D3B4" d="M60 428C54 410 56 392 62 384C66 380 71 382 71 388L72 380C72 373 80 372 81 379L82 376C83 370 91 371 91 378L91 384C93 379 100 381 99 388L96 410C102 402 109 406 105 414C100 424 96 432 90 438C80 444 66 440 60 428Z"/>
+        <path d="M71 388l1 12M81 380l1 18M91 384l-1 14" stroke="#E4AC88" stroke-width="2" stroke-linecap="round" fill="none"/>
+        </g>
+      </g>
+    </g>
+    <g fill="#fff">${glint(108, 150, 9, 0)}${glint(306, 128, 7, -0.8)}${glint(346, 318, 8, -1.5)}${glint(70, 360, 6, -0.4)}</g>
+  </g></g>${fxLayer()}`);
 }
 
 const CFG_SONGI = { eyeDX: 34, eyeY: 256, erx: 15, ery: 19, pr: 11, iris: "#6B4A2B", eyeLine: "#2E3247", browY: 227, brow: "#2E3247",
@@ -498,7 +572,7 @@ function buildParang(p, vb) {
 }
 
 const FRIENDS = [
-  { id: "mari", name: "마리", kind: "인어 공주", intro: "바닷속 산호 마을에 살아요", voice: "airy", pitch: 1.35, thumb: "95 150 210 210",
+  { id: "mari", name: "마리", kind: "인어 공주", intro: "바닷속 산호 마을에 살아요", voice: "airy", pitch: 1.35, thumb: "100 150 200 200",
     persona: "깊은 바닷속 산호 마을에 사는 상냥한 인어 공주야. 예쁜 조개 모으기와 노래 지어 부르기를 좋아하고, 물고기 친구들을 잘 챙겨.",
     world: "조개, 산호, 물고기 친구, 거북 할아버지, 파도",
     greet: (c) => `안녕, ${c}! 나는 바닷속에 사는 인어 마리야. 전화 받아 줘서 정말 기뻐! 오늘은 뭐 하고 놀았어?`,
