@@ -19,6 +19,12 @@ npm install
 npm run build
 ```
 
+주소(https://woda2.github.io/doran-call/)는 `gh-pages` 브랜치를 보여 줍니다. 고친 뒤에는 두 브랜치에 같이 올립니다.
+
+```
+git push origin main main:gh-pages
+```
+
 - `src/artifact.html`: 화면, 그림, 얼굴 표정과 입 모양
 - `src/standalone.js`: 듣기, 말하기, 통화 흐름, 친구의 말투 규칙
 - `src/brain.js`: Claude API 연결
