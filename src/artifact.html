@@ -104,7 +104,12 @@ svg.ic.solid{fill:currentColor;stroke:none}
 .timer{font-variant-numeric:tabular-nums;font-family:var(--font-display);font-size:1.1rem;background:var(--v-glass);border-radius:999px;padding:4px 12px}
 .timer.over{background:var(--accent)}
 .sound-slot{width:44px;height:44px;flex:none;display:grid;place-items:center}
-.sound-btn{width:44px;height:44px;border-radius:50%;border:0;background:var(--v-glass);color:var(--v-ink);display:grid;place-items:center}
+.sound-btn{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:var(--v-glass);color:var(--v-ink);display:grid;place-items:center}
+.sound-btn[aria-expanded="true"]{background:var(--v-ink);color:var(--v-bg)}
+.bubble-bar{position:relative;z-index:2;margin:-16px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));display:flex;align-items:center;gap:10px;background:var(--v-scrim);border-radius:999px;padding:4px 16px;font-family:var(--font-display);font-size:1rem}
+.bubble-bar[hidden]{display:none}
+.bubble-bar input{flex:1;min-width:0;height:40px;accent-color:var(--sun)}
+.bubble-bar output{min-width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
 .captions{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:6px}
 .cap-friend{align-self:flex-start;max-width:94%;background:rgb(255 255 255 / calc(.96 * var(--bub-a,1)));color:var(--v-bubble-ink);--halo:rgb(255 255 255 / var(--bub-h,0));text-shadow:0 0 1px var(--halo),0 0 2px var(--halo),0 0 3px var(--halo),0 0 3px var(--halo),0 0 5px var(--halo),0 0 5px var(--halo),0 0 9px var(--halo),0 0 14px var(--halo);border-radius:22px 22px 22px 6px;padding:10px 16px;font-family:var(--font-display);font-size:1.3rem;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
 .cap-friend .rest{color:rgb(20 50 75 / calc(.42 + .34 * var(--bub-t,0)))}
@@ -257,11 +262,17 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
     <div class="call-top">
       <div class="id"><span class="nm" id="callName"></span><span class="sub">AI 이야기 친구</span></div>
       <span class="timer" id="callTimer">00:00</span>
+      <button class="sound-btn" id="btnBubble" type="button" aria-label="말풍선 투명도" aria-expanded="false" aria-controls="bubbleBar">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+      </button>
       <div class="sound-slot" id="soundSlot">
         <button class="sound-btn" id="btnSound" type="button" aria-label="소리 끄기" aria-pressed="false">
           <svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="soundWave" d="M16.5 8.5a5 5 0 0 1 0 7"/><path id="soundX" d="M16 9l5 6M21 9l-5 6" visibility="hidden"/></svg>
         </button>
       </div>
+    </div>
+    <div class="bubble-bar" id="bubbleBar" hidden>
+      <span>말풍선</span><input id="liveBubble" type="range" min="0" max="100" step="5" aria-label="말풍선 투명도"><output id="liveBubbleNum" for="liveBubble"></output>
     </div>
     <div class="captions">
       <p class="cap-friend" id="capFriend" aria-live="polite" hidden><span class="said" id="capSaid"></span><span class="rest" id="capRest"></span></p>
@@ -332,6 +343,23 @@ function fillBubbleForm() {
   if (!$("bubblePic").firstChild) { $("bubblePic").innerHTML = FRIENDS[0].build("pv", "60 228 280 128"); new Face($("bubblePic").firstElementChild, FRIENDS[0].cfg); }
   const draw = () => { $("bubbleNum").textContent = s.value; applyBubble(box, Number(s.value)); };
   s.value = String(settings.bubble); s.oninput = draw; draw();
+}
+// The same choice during a call: a button in the top bar opens a slider that changes the bubbles at once.
+function initBubbleLive() {
+  const btn = $("btnBubble"), bar = $("bubbleBar"), s = $("liveBubble");
+  let hideId = 0;
+  const close = () => { clearTimeout(hideId); bar.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  const linger = () => { clearTimeout(hideId); hideId = setTimeout(close, 5000); };
+  btn.addEventListener("click", () => {
+    if (!bar.hidden) { close(); return; }
+    s.value = String(settings.bubble); $("liveBubbleNum").textContent = s.value;
+    bar.hidden = false; btn.setAttribute("aria-expanded", "true"); linger();
+  });
+  s.addEventListener("input", () => {
+    settings.bubble = Math.round(Number(s.value)); $("liveBubbleNum").textContent = s.value;
+    applyBubble(document.documentElement, settings.bubble); linger();
+  });
+  s.addEventListener("change", saveSettings);
 }
 function readBubbleForm() {
   const v = Math.round(Number($("setBubble").value));
@@ -1224,6 +1252,7 @@ function openSettings() {
   show("scrSettings");
 }
 function init() {
+  initBubbleLive();
   const ul = $("friendList");
   for (const f of FRIENDS) {
     const li = document.createElement("li"), b = document.createElement("button");

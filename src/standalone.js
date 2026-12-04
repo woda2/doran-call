@@ -813,6 +813,7 @@ function openSettings() {
   show("scrSettings");
 }
 function init() {
+  initBubbleLive();
   const ul = $("friendList");
   for (const f of FRIENDS) {
     const li = document.createElement("li"), b = document.createElement("button");
