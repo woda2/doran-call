@@ -78,6 +78,12 @@ svg.ic.solid{fill:currentColor;stroke:none}
 .field small{color:var(--ink-soft);font-size:.85rem}
 .field input,.field select,.field textarea{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:12px 14px;width:100%;min-width:0}
 .field textarea{resize:vertical;min-height:84px}
+.field input[type=range]{padding:0;border:0;background:none;height:36px;accent-color:var(--accent)}
+.field output{color:var(--accent-ink);margin-left:6px}
+.bubble-try{position:relative;height:136px;border-radius:16px;overflow:hidden;background:var(--v-bg);display:flex;padding:10px}
+.bubble-try>span{position:absolute;inset:0}
+.bubble-try svg{width:100%;height:100%;display:block}
+.bubble-try .cap-friend{position:relative;align-self:flex-end}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .picks{display:flex;flex-wrap:wrap;gap:8px}
 .pick{background:var(--surface);border:2px solid var(--line);border-radius:999px;padding:8px 14px}
@@ -111,9 +117,9 @@ svg.ic.solid{fill:currentColor;stroke:none}
 .sound-slot{width:44px;height:44px;flex:none;display:grid;place-items:center}
 .sound-btn{width:44px;height:44px;border-radius:50%;border:0;background:var(--v-glass);color:var(--v-ink);display:grid;place-items:center}
 .captions{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:6px}
-.cap-friend{align-self:flex-start;max-width:94%;background:var(--v-bubble);color:var(--v-bubble-ink);border-radius:22px 22px 22px 6px;padding:10px 16px;font-family:var(--font-display);font-size:1.3rem;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
-.cap-friend .rest{color:var(--v-bubble-dim)}
-.cap-me{align-self:flex-end;max-width:86%;background:var(--v-me);color:var(--v-ink);border-radius:20px 20px 6px 20px;padding:8px 14px;font-size:1.02rem;overflow-wrap:anywhere}
+.cap-friend{align-self:flex-start;max-width:94%;background:rgb(255 255 255 / calc(.96 * var(--bub-a,1)));color:var(--v-bubble-ink);--halo:rgb(255 255 255 / var(--bub-h,0));text-shadow:0 0 1px var(--halo),0 0 2px var(--halo),0 0 3px var(--halo),0 0 3px var(--halo),0 0 5px var(--halo),0 0 5px var(--halo),0 0 9px var(--halo),0 0 14px var(--halo);border-radius:22px 22px 22px 6px;padding:10px 16px;font-family:var(--font-display);font-size:1.3rem;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+.cap-friend .rest{color:rgb(20 50 75 / calc(.42 + .34 * var(--bub-t,0)))}
+.cap-me{align-self:flex-end;max-width:86%;background:rgb(20 50 75 / calc(.88 * var(--bub-a,1)));color:var(--v-ink);--halo:rgb(8 26 44 / var(--bub-h,0));text-shadow:0 0 1px var(--halo),0 0 2px var(--halo),0 0 3px var(--halo),0 0 5px var(--halo),0 0 9px var(--halo);border-radius:20px 20px 6px 20px;padding:8px 14px;font-size:1.02rem;overflow-wrap:anywhere}
 .cap-me.live{opacity:.8}
 .dock{display:flex;flex-direction:column;gap:10px;padding-block:22px 16px;background:linear-gradient(var(--v-clear),var(--v-scrim) 34%)}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:2px}
@@ -233,7 +239,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <p class="notice" id="noticeLine" role="status" hidden></p>
     <ul class="friends" id="friendList"></ul>
     <div class="grown">
-      <strong>보호자께 <span class="ver">· 버전 8</span></strong>
+      <strong>보호자께 <span class="ver">· 버전 9</span></strong>
       <p>친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</p>
       <ul class="status" id="statusList">
         <li><span class="k">확인 중</span><span>이 화면에서 쓸 수 있는 기능을 살펴보고 있어요.</span></li>
@@ -268,6 +274,12 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
         <option value="3">3분</option><option value="5">5분</option><option value="10">10분</option><option value="15">15분</option>
       </select>
       <small>시간이 지나면 친구가 먼저 인사하고 끊어요.</small>
+    </div>
+    <div class="field">
+      <label for="setBubble">말풍선 투명도<output id="bubbleNum" for="setBubble"></output></label>
+      <input id="setBubble" type="range" min="0" max="100" step="5">
+      <div class="bubble-try" id="bubbleTry" aria-hidden="true"><span id="bubblePic"></span><p class="cap-friend"><span class="said">안녕! 나는 </span><span class="rest">마리야.</span></p></div>
+      <small>0이면 말풍선이 그림을 가리고, 100이면 글자만 보여요.</small>
     </div>
     
     <div class="field">
@@ -425,7 +437,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 /* ================= settings ================= */
 const KEY = "doran.settings.v1";
-const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5 };
+const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5, bubble: 40 };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "{}");
   if (s && typeof s === "object") {
@@ -434,9 +446,25 @@ try {
     if (typeof s.theme === "string") settings.theme = s.theme;
     if (typeof s.memo === "string") settings.memo = s.memo.slice(0, 200);
     if ([3, 5, 10, 15].includes(s.minutes)) settings.minutes = s.minutes;
+    if (typeof s.bubble === "number" && s.bubble >= 0 && s.bubble <= 100) settings.bubble = Math.round(s.bubble);
   }
 } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
+// How see-through the speech bubbles are: 0 hides the picture behind them, 100 leaves only the words.
+// The words get a glow as the bubble fades, so they stay readable over the picture.
+const applyBubble = (el, t) => { const set = (k, v) => el.style.setProperty(k, String(Math.round(v * 100) / 100)); set("--bub-a", 1 - t / 100); set("--bub-t", t / 100); set("--bub-h", Math.min(1, t / 50)); };
+applyBubble(document.documentElement, settings.bubble);
+function fillBubbleForm() {
+  const s = $("setBubble"), box = $("bubbleTry");
+  if (!$("bubblePic").firstChild) { $("bubblePic").innerHTML = FRIENDS[0].build("pv", "60 228 280 128"); new Face($("bubblePic").firstElementChild, FRIENDS[0].cfg); }
+  const draw = () => { $("bubbleNum").textContent = s.value; applyBubble(box, Number(s.value)); };
+  s.value = String(settings.bubble); s.oninput = draw; draw();
+}
+function readBubbleForm() {
+  const v = Math.round(Number($("setBubble").value));
+  settings.bubble = v >= 0 && v <= 100 ? v : 40;
+  applyBubble(document.documentElement, settings.bubble);
+}
 
 const THEMES = [
   { id: "free", label: "자유롭게" },
@@ -1652,7 +1680,7 @@ function keyNote(kind, detail) {
 }
 function openSettings() {
   $("setName").value = settings.name; $("setAge").value = String(settings.age);
-  $("setMemo").value = settings.memo; $("setMinutes").value = String(settings.minutes);
+  $("setMemo").value = settings.memo; $("setMinutes").value = String(settings.minutes); fillBubbleForm();
   $("setKey").value = brain.key; $("setSpeed").value = brain.speed; $("setTalk").value = handsFree ? "auto" : "tap"; keyNote("");
   $("setVoice").dataset.want = voice.pick; fillVoices(); delete $("setVoice").dataset.want;
   $("setElKey").value = cloud.key; $("setElModel").value = cloud.model; fillElVoices(cloud.voices);
@@ -1693,6 +1721,7 @@ function init() {
     settings.age = Number($("setAge").value) || 5;
     settings.memo = $("setMemo").value.trim().slice(0, 200);
     settings.minutes = Number($("setMinutes").value) || 5;
+    readBubbleForm();
     const p = [...$("themePicks").children].find((x) => x.getAttribute("aria-pressed") === "true");
     settings.theme = p ? p.dataset.id : "free";
     saveSettings();

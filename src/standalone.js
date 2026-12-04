@@ -802,7 +802,7 @@ function keyNote(kind, detail) {
 }
 function openSettings() {
   $("setName").value = settings.name; $("setAge").value = String(settings.age);
-  $("setMemo").value = settings.memo; $("setMinutes").value = String(settings.minutes);
+  $("setMemo").value = settings.memo; $("setMinutes").value = String(settings.minutes); fillBubbleForm();
   $("setKey").value = brain.key; $("setSpeed").value = brain.speed; $("setTalk").value = handsFree ? "auto" : "tap"; keyNote("");
   $("setVoice").dataset.want = voice.pick; fillVoices(); delete $("setVoice").dataset.want;
   $("setElKey").value = cloud.key; $("setElModel").value = cloud.model; fillElVoices(cloud.voices);
@@ -843,6 +843,7 @@ function init() {
     settings.age = Number($("setAge").value) || 5;
     settings.memo = $("setMemo").value.trim().slice(0, 200);
     settings.minutes = Number($("setMinutes").value) || 5;
+    readBubbleForm();
     const p = [...$("themePicks").children].find((x) => x.getAttribute("aria-pressed") === "true");
     settings.theme = p ? p.dataset.id : "free";
     saveSettings();
