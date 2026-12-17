@@ -148,6 +148,29 @@ svg.ic.solid{fill:currentColor;stroke:none}
 .call[data-ear="off"] .to-voice{display:none}
 .hint{text-align:center;color:var(--v-soft);font-size:.95rem;min-height:1.5em}
 
+/* Keep long captions below Mari's chin. The controls take only the space they need. */
+.call:has(.mari-portrait){display:grid;grid-template:50% minmax(0,1fr) auto / 100%}
+.stage:has(.mari-portrait) ~ :is(.call-top,.bubble-bar){grid-area:1/1;align-self:start}
+.stage:has(.mari-portrait) ~ .bubble-bar{margin-top:66px}
+.stage:has(.mari-portrait) ~ .captions{margin-top:0;min-height:0;justify-content:flex-end}
+.stage:has(.mari-portrait) ~ .captions>p{overflow-y:auto}
+@media(max-width:370px){
+  .stage:has(.mari-portrait) ~ .call-top{gap:5px;padding-inline:10px}
+  .stage:has(.mari-portrait) ~ .call-top .nm{font-size:1.1rem}
+}
+@media(max-height:660px){
+  .stage:has(.mari-portrait) ~ .dock{padding-block:8px;gap:4px}
+  .stage:has(.mari-portrait) ~ .captions>p{font-size:1rem;padding:6px 12px}
+}
+@media(min-aspect-ratio:4/5){
+  .stage:has(.mari-portrait){background:linear-gradient(#04618b,#43b4c8,#153d73)}
+  .stage:has(.mari-portrait) svg{max-width:80dvh;margin:auto;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+}
+@media(max-height:500px){
+  .stage:has(.mari-portrait) ~ .bubble-bar{margin-top:54px;padding-block:0}
+  .stage:has(.mari-portrait) ~ .dock .mic{width:56px;height:56px}
+}
+
 /* ---------- end ---------- */
 .end{align-items:stretch}
 .promise{background:var(--surface);border:2px solid var(--line);border-radius:var(--r-card);padding:20px;display:flex;flex-direction:column;gap:6px;text-align:center}
@@ -244,7 +267,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <p class="notice" id="noticeLine" role="status" hidden></p>
     <ul class="friends" id="friendList"></ul>
     <div class="grown">
-      <strong>보호자께 <span class="ver">· 버전 11</span></strong>
+      <strong>보호자께 <span class="ver">· 버전 13</span></strong>
       <p>친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</p>
       <ul class="status" id="statusList">
         <li><span class="k">확인 중</span><span>이 화면에서 쓸 수 있는 기능을 살펴보고 있어요.</span></li>
@@ -788,6 +811,59 @@ const EMO = {
   listening: { s: 0.55, o: 0.04, w: 0.5, es: 1.06, bdy: -3, tilt: -3 },
 };
 const LERP = ["s", "o", "w", "cheek", "px", "py", "es", "sy", "bdy", "bin", "bl", "tilt"];
+
+// Positions in the original 1024 × 1536 portrait. The same transform crops all layers together.
+const MARI_LAYERS = [
+  ["portrait", 0, 0, 1024, 1536],
+  ["eyes-half", 320, 440, 384, 160],
+  ["eyes-closed", 320, 440, 384, 160],
+  ["mouth-small", 416, 616, 192, 120],
+  ["mouth-open", 416, 616, 192, 120],
+  ["mouth-round", 416, 616, 192, 120],
+];
+function loadMariPortrait(face) {
+  const svg = face.svg;
+  const group = document.createElementNS(svg.namespaceURI, "g");
+  group.setAttribute("transform", `translate(0 56) scale(${400 / 1024})`);
+  group.setAttribute("opacity", "0");
+  svg.insertBefore(group, svg.querySelector(".fx"));
+
+  // Keep the animated drawing until *every* layer loads, including the blink and speech frames.
+  const layers = {};
+  let pending = MARI_LAYERS.length;
+  for (const [name, x, y, width, height] of MARI_LAYERS) {
+    const image = document.createElementNS(svg.namespaceURI, "image");
+    for (const [key, value] of Object.entries({ x, y, width, height })) image.setAttribute(key, value);
+    if (name !== "portrait") image.style.display = "none";
+    image.onload = () => {
+      if (--pending || !group.isConnected) return;
+      const glints = svg.querySelector(".twinkle").parentNode;
+      svg.replaceChildren(group, ...svg.querySelectorAll(".bubble"), glints, ...svg.querySelectorAll(".fx"));
+      group.removeAttribute("opacity");
+      group.classList.add("mari-portrait");
+      face.drawPortrait = draw;
+    };
+    image.onerror = () => group.remove();
+    layers[name] = image;
+    group.append(image);
+    image.setAttribute("href", `assets/mari/${name}.webp`);
+  }
+
+  let eyes, mouth;
+  function swap(prev, next) {
+    if (prev === next) return;
+    if (prev) prev.style.display = "none";
+    if (next) next.style.display = "";
+  }
+  function draw(blink, open, width) {
+    const lids = blink < .38 ? layers["eyes-closed"] : blink < .83 ? layers["eyes-half"] : null;
+    const lips = open < .16 ? null : width < .38 ? layers["mouth-round"]
+      : open < .46 ? layers["mouth-small"] : layers["mouth-open"];
+    swap(eyes, lids); swap(mouth, lips);
+    eyes = lids; mouth = lips;
+  }
+}
+
 class Face {
   constructor(svg, cfg) {
     this.svg = svg; this.cfg = cfg;
@@ -801,6 +877,11 @@ class Face {
     this.mo = 0; this.mw = 0.5; this.ms = 0.6; this.arcOn = null;
     this.blinkT = -1e9; this.nextBlink = performance.now() + 1500 + Math.random() * 2500;
     this.setEmotion("happy"); this.snap();
+    if (cfg === CFG_MARI && svg.parentElement.id === "ringPortrait") {
+      // Start fetching while Mari rings. Home, ringing and settings keep their small drawings.
+      for (const [name] of MARI_LAYERS) new Image().src = `assets/mari/${name}.webp`;
+    }
+    if (cfg === CFG_MARI && svg.parentElement.id === "stage") loadMariPortrait(this);
   }
   setEmotion(name) {
     if (!EMO[name]) name = "happy";
@@ -816,7 +897,8 @@ class Face {
     const bk = bt < 150 ? 0.08 + 0.92 * (Math.abs(bt - 75) / 75) : 1;
     const mo = ls ? ls.o : c.o, mw = ls ? ls.w : c.w, ms = ls ? c.s * 0.55 : c.s;
     this.mo += (mo - this.mo) * km; this.mw += (mw - this.mw) * km; this.ms += (ms - this.ms) * k;
-    this.apply(bk);
+    if (this.drawPortrait) this.drawPortrait(bk * c.sy, ls ? this.mo : 0, this.mw);
+    else this.apply(bk);
   }
   apply(bk) {
     const c = this.cur, f = (n) => n.toFixed(2);
