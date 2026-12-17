@@ -177,18 +177,37 @@ body:has(.home:not([hidden]),.ring:not([hidden])){
 .call{position:relative;display:grid;grid-template:54% minmax(0,1fr) auto / 100%;
   padding:0;gap:0;overflow:hidden;background:var(--v-bg);color:white;
   --glass:rgba(8,43,78,.55);--rim:1.5px solid #ffffff85;--gutter:clamp(12px,4vw,20px)}
-.stage{position:absolute;inset:0;overflow:hidden}
+.stage{position:absolute;inset:0;overflow:hidden;--play-size:clamp(48px,13vw,60px);--play-top:max(92px,11%)}
 .stage .connecting{background:var(--scene) center/cover;transform:scale(1.045);transform-origin:50% 38%}
 .stage .connecting>*{opacity:0}
+/* Pull back for the props, keeping both hands above the captions. */
+.stage:has(.portrait,.connecting)::before{content:"";position:absolute;inset:-24px;background:var(--scene) center/cover;filter:blur(16px) brightness(.76)}
+.stage>.friend{position:relative;transform-origin:50% 0;transition:scale .48s ease}
+.stage>.friend[data-gesture]{scale:.81;mask-image:linear-gradient(#000 85%,transparent)}
+@media(max-aspect-ratio:2/3){
+  /* Let the camera use the full illustration beyond the phone's side edges. */
+  .stage:has(.portrait)>.friend{width:66.6667dvh;left:50%;translate:-50% 0}
+}
+.call:has([data-gesture]) .captions{flex-direction:row;align-items:flex-end;justify-content:space-between}
+.call:has([data-gesture]) .captions>p{align-self:flex-end;min-width:0;max-height:100%;font-size:1rem;padding:7px 11px}
+@media(prefers-reduced-motion:reduce){.stage>.friend{transition:none}}
 .invite{position:absolute;inset:21% 13% 49%;background:transparent;border:0;border-radius:45%;touch-action:manipulation}
-.reef-button{position:absolute;top:max(92px,11%);right:var(--gutter);width:clamp(48px,13vw,60px);aspect-ratio:1;
-  background:var(--turtle) 23.5% -1% / 400% auto no-repeat,linear-gradient(#a2fff5,#29bcca);
+.stage>button:not(.invite){position:absolute;top:var(--play-top);right:var(--gutter);width:var(--play-size);aspect-ratio:1;
   border:2px solid white;border-radius:50%;box-shadow:0 3px 0 #067c97,0 5px 12px #042c5355;
-  touch-action:manipulation}
+  padding:0;touch-action:manipulation;transition:transform .15s}
+.reef-button{background:var(--guest) var(--frame) no-repeat,linear-gradient(#a2fff5,#29bcca)}
 .reef-button[aria-pressed="true"]{background:var(--glass);border:var(--rim);box-shadow:0 3px 7px #042c5324}
 .reef-button[aria-pressed="true"]::before{content:"×";color:white;font:32px/1 sans-serif}
-@media(max-height:500px){.reef-button{top:62px;width:44px}}
-.call:has(.bubble-bar:not([hidden])) .reef-button{visibility:hidden}
+.stage>button.magic-button{top:calc(var(--play-top) + var(--play-size) + 11px);display:grid;place-items:center;
+  background:linear-gradient(160deg,#ffbded,#ac75f8 60%,#7964dc);box-shadow:0 3px 0 #7342ad,0 5px 12px #042c5355}
+.magic-button svg{width:82%;height:82%;filter:drop-shadow(0 2px 1px #53109955)}
+.stage>button.flock-button{top:calc(var(--play-top) + 2 * var(--play-size) + 22px);
+  background:var(--flock) 5.5% 9% / 445% auto no-repeat,linear-gradient(#ffedab,#ffa743);box-shadow:0 3px #dc7116,0 5px 12px #042c5355}
+.stage>button:not(.invite):active{transform:translateY(2px) scale(.94)}
+@media(max-height:600px){.stage{--play-top:78px;--play-size:44px}}
+@media(max-height:500px){.stage{--play-top:62px}}
+.call:has(.bubble-bar:not([hidden])) .stage>button,.call[data-state="ending"] .stage>button{visibility:hidden}
+.friend[data-tour]>.fx{visibility:hidden}
 .reef-view,.reef-view *{pointer-events:none}
 .turtle-hello{filter:drop-shadow(0 3px 4px #02467945);font-family:var(--font-display)}
 .turtle-hello path{fill-opacity:var(--bub-a,1)}
@@ -215,9 +234,9 @@ body:has(.home:not([hidden]),.ring:not([hidden])){
 .captions{min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding-bottom:5px;pointer-events:none}
 .captions>p{pointer-events:auto;overflow-y:auto;overscroll-behavior:contain}
 @media(min-height:510px){
-  .call:has(.friend:is([data-visit="hug"],[data-visit="hello"])){
+  .call:has(.friend[data-visit]){
     grid-template-rows:clamp(54%,100% - 201px,67%) minmax(0,1fr) auto}
-  .call[data-mode="voice"]:has(.friend:is([data-visit="hug"],[data-visit="hello"])){
+  .call[data-mode="voice"]:has(.friend[data-visit]){
     grid-template-rows:clamp(54%,100% - 192px,67%) minmax(0,1fr) auto}
 }
 .cap-friend,.cap-me{--a:var(--bub-a,1);--halo:rgb(255 255 255 / var(--bub-h,0));overflow-wrap:anywhere;
@@ -284,8 +303,10 @@ body:has(.home:not([hidden]),.ring:not([hidden])){
   .call[data-mode="type"] .dock{gap:4px;padding-block:5px}
 }
 @media(min-aspect-ratio:2/3){
-  .stage:has(.portrait,.connecting)::before{content:"";position:absolute;inset:-24px;background:var(--scene) center/cover;filter:blur(16px) brightness(.76)}
-  .stage:has(.portrait,.connecting) svg{position:relative;max-width:67dvh;margin:auto;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+  .stage:has(.portrait,.connecting)>svg{max-width:67dvh;margin:auto;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+}
+@media(min-aspect-ratio:53/100){
+  .stage>.friend[data-gesture]{mask-image:linear-gradient(#000 85%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-composite:intersect}
 }
 @media(max-height:500px){
   .call-top{padding-block:7px}
@@ -313,8 +334,93 @@ body:has(.home:not([hidden]),.ring:not([hidden])){
   .call:has(.friend[data-visit]) .captions>p{font-size:1rem;line-height:1.24;padding-block:4px}
 }
 
+/* One short, silent reaction over the call. The portrait and controls stay interactive. */
+.reaction{pointer-events:none;animation:rx-fade ease both}
+.friend[data-reaction]>.fx{visibility:hidden}
+.friend[data-visit="reef"] .reaction{clip-path:url(#rx-window)}
+.friend[data-visit="reef"] .rx-sky{transform:translate(30px,26px) scale(.85,.64)}
+.rx-sway{animation:rx-sway 2.1s ease-in-out infinite}
+.rx-twinkle{animation:rx-twinkle 1.55s ease-in-out infinite}
+.rx-rise{animation:rx-rise 2.7s ease-out both}
+.rx-comet{animation:rx-comet 2.6s ease-in-out both}
+.rx-beat{animation:rx-beat .89s ease-in-out infinite}
+.rx-spin{animation:rx-spin 2.4s ease-in both}
+.rx-draw{animation:rx-draw 1.05s ease-in-out both}
+.rx-snow{animation:rx-snow 3.5s linear both}
+.rx-flit{animation:rx-flit 2.45s ease-in-out infinite}
+.rx-wing{animation:rx-wing .24s ease-in-out infinite}
+@keyframes rx-fade{0%,100%{opacity:0}9%,82%{opacity:1}}
+@keyframes rx-sway{0%,100%{transform:rotate(-5deg)}50%{transform:translateY(-8px) rotate(6deg)}}
+@keyframes rx-twinkle{0%,100%{transform:scale(.5);opacity:.45}50%{transform:scale(1.1)}}
+@keyframes rx-rise{
+  0%{opacity:0;transform:translate(-7px,36px) scale(.25)}
+  23%,77%{opacity:1}50%{transform:translate(5px,0)}
+  94%{transform:translate(-4px,-48px) scale(1.04)}100%{opacity:0;transform:translate(-5px,-50px) scale(1.19)}
+}
+@keyframes rx-comet{
+  0%{opacity:0;transform:translate(185px,-52px) scale(.46)}
+  19%,74%{opacity:1}46%{transform:translate(0,0)}
+  100%{opacity:0;transform:translate(-125px,52px) scale(.78)}
+}
+@keyframes rx-beat{0%,100%{transform:rotate(-9deg)}38%{transform:translateY(-14px) rotate(9deg) scale(1.08)}}
+@keyframes rx-spin{
+  0%{opacity:0;transform:translate(-6px,-58px) rotate(-180deg)}
+  19%,70%{opacity:1}48%{transform:translate(6px,0) rotate(12deg) scaleX(.52)}
+  100%{opacity:0;transform:translate(-5px,79px) rotate(230deg)}
+}
+@keyframes rx-draw{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes rx-snow{from{transform:translate(-7px,-46px) rotate(-45deg)}50%{transform:translate(6px,0) rotate(32deg)}to{transform:translate(-9px,50px) rotate(120deg)}}
+@keyframes rx-flit{0%,100%{transform:translate(0,8px)}28%{transform:translate(9px,-15px)}59%{transform:translate(-10px,-9px)}}
+@keyframes rx-wing{50%{transform:scaleX(.46)}}
+.rx-petal{animation:rx-petal 3.35s ease-in-out both}
+.rx-flutter{animation:rx-flutter .44s ease-in-out infinite}
+.rx-scoop{animation:rx-scoop .65s ease-out both}
+.rx-shower{animation:rx-shower 1.3s ease-in infinite}
+.rx-sketch{animation:rx-sketch 2.35s linear both}
+.rx-ink{animation:rx-ink 2.35s linear both}
+.rx-plane{animation:rx-plane 2.7s ease-in-out both}
+.rx-lid{animation:rx-lid 3.2s ease-in-out both}
+.rx-rays{animation:rx-rays 3.4s linear both}
+@keyframes rx-petal{
+  from{transform:translate(-6px,-46px) rotate(-58deg)}
+  24%{transform:translate(8px,-16px) rotate(22deg)}
+  57%{transform:translate(-6px,16px) rotate(50deg)}
+  to{transform:translate(9px,74px) rotate(137deg)}
+}
+@keyframes rx-flutter{46%{transform:scale(.34,1.09)}}
+@keyframes rx-scoop{
+  from{transform:translateY(-62px) scale(.58);opacity:0}
+  58%{transform:translateY(3px) scale(1.1,.85);opacity:1}
+  80%{transform:translateY(-3px) scale(.97,1.07)}
+}
+@keyframes rx-shower{
+  0%{transform:translate(7px,-52px);opacity:0}
+  22%,80%{opacity:1}
+  100%{transform:translate(-5px,67px);opacity:0}
+}
+@keyframes rx-ink{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes rx-sketch{
+  0%{transform:translate(-10px,0)}20%{transform:translate(10px,20px)}
+  40%{transform:translate(-10px,40px)}60%{transform:translate(10px,60px)}
+  80%{transform:translate(-10px,80px)}100%{transform:translate(10px,100px)}
+}
+@keyframes rx-plane{
+  0%{transform:translate(-135px,38px) rotate(-22deg);opacity:0}
+  18%,82%{opacity:1}
+  34%{transform:translate(-48px,-10px) rotate(-8deg)}
+  66%{transform:translate(44px,5px) rotate(13deg)}
+  100%{transform:translate(145px,-33px) rotate(-27deg);opacity:0}
+}
+@keyframes rx-lid{
+  10%,23%{transform:rotate(-7deg)}16%{transform:rotate(7deg)}
+  38%,78%{transform:translate(-6px,-47px) rotate(-14deg)}
+  90%{transform:translateY(2px)}
+}
+@keyframes rx-rays{to{transform:rotate(90deg)}}
+@media(prefers-reduced-motion:reduce){.reaction *{animation:none!important}}
+
 /* Breathing, small listening tilts, and a closer look when a guest flies past. */
-.portrait .actor{transform-box:fill-box;transform-origin:50% 38%;transition:rotate .5s ease,scale .25s;animation:float-close 6s ease-in-out infinite}
+.portrait .actor{transform-box:view-box;transform-origin:512px 583px;transition:rotate .5s ease,scale .25s;animation:float-close 6s ease-in-out infinite}
 .songi-portrait .actor{animation-duration:4.7s}
 .parang-portrait .actor{animation-duration:5.3s}
 .friend:is([data-face="thinking"],[data-face="curious"]) .actor{rotate:1.35deg}
@@ -638,23 +744,118 @@ const TRY_LATER = { face: "sleepy", say: "조금 뒤에 다시 말해 줄래?", 
 const goodbye = promise => `우리 약속은 ${promise}! 또 만나!`;
 const WRAP_NOTE = `\n(약속한 통화 시간이 다 됐어. 오늘 이야기와 맞는 약속 하나를 열 글자 안팎으로 정해. 약속을 넣어 짧게 작별 인사를 해. 이렇게 답해: {"face":"love","say":"작별 인사","promise":"약속"})`;
 
-// React locally to a completed turn, never to partial speech recognition results.
+// Only the friend who picked up loads these trips, in button order.
+const TOURS = {
+  mari: [
+    { key: "reef", sprite: "turtle", place: "산호 마을", guest: "거북 할아버지",
+      match: /산호|거북/, chip: "산호 보여 줘", say: "여기가 우리 산호 마을이야!" },
+    { key: "pearl", sprite: "seahorse", place: "진주 정원", guest: "아기 해마",
+      match: /진주|해마|조개/, chip: "해마 만나자", say: "해마야, 진주가 반짝여!" },
+    { key: "jelly", sprite: "medusa", place: "보석 동굴", guest: "꼬마 해파리",
+      match: /해파리|동굴|보석/, chip: "해파리 보여 줘", say: "해파리가 반짝반짝!" },
+  ],
+  songi: [
+    { key: "snow", sprite: "seal", place: "눈 마을", guest: "아기 물개",
+      match: /물개|눈마을|눈사람|얼음집|이글루/, chip: "눈 마을 보여 줘", say: "물개가 쭈욱 미끄러져!" },
+    { key: "sled", sprite: "bunny", place: "눈썰매장", guest: "눈토끼",
+      match: /썰매|토끼/, chip: "썰매 타자", say: "토끼야, 씽씽 달려!" },
+    { key: "aurora", sprite: "bear", place: "오로라 호수", guest: "북극곰",
+      match: /오로라|북극곰|곰돌|아기곰|스케이트|얼음성/, chip: "오로라 보여 줘", say: "곰이 얼음 위를 빙글빙글!" },
+  ],
+  parang: [
+    { key: "castle", sprite: "crab", place: "모래성", guest: "꽃게 친구",
+      match: /모래성|꽃게|게친구/, chip: "모래성 보여 줘", say: "꽃게가 옆으로 총총!" },
+    { key: "kelp", sprite: "octopus", place: "미역 숲", guest: "문어 아저씨",
+      match: /미역|해초|문어/, chip: "문어 만나자", say: "미역 숲에서 문어가 까꿍!" },
+    { key: "whale", sprite: "calf", place: "바다 골짜기", guest: "아기 고래",
+      match: /고래|골짜기|바다협곡/, chip: "고래 보여 줘", say: "아기 고래가 퐁퐁!" },
+  ],
+};
+const REACTIONS = [
+  ["love", /하트|사랑해|사랑한/, "하트가 둥실둥실!"],
+  ["stars", /별똥별|유성우|반짝|별빛|별보여/, "별똥별이 슝!"],
+  ["music", /노래|음표|음악|춤추|춤춰|랄라/, "랄랄라, 같이 춤추자!"],
+  ["party", /축하|생일|해냈|성공했|짝짝|폭죽|박수/, "짝짝짝, 축하해!"],
+  ["rainbow", /무지개/, "알록달록 무지개야!"],
+  ["snow", /눈꽃|눈송이|눈이?내|눈이와|눈보라|눈뿌/, "하얀 눈이 폴폴!"],
+  ["bubbles", /비눗방울|비누방울|물방울|공기방울|거품|뽀글/, "방울이 뽀글뽀글!"],
+  ["fireflies", /반딧불|반디불|개똥벌레/, "작은 불빛이 깜빡깜빡!"],
+  ["moon", /잘자|코자|달님|달보여|밤하늘|졸려/, "달님도 코 자자."],
+  ["flowers", /꽃비|꽃잎|꽃보여|꽃다발|꽃밭|벚꽃|꽃이피|꽃피|장미꽃|튤립|^꽃$/, "꽃잎이 사뿐사뿐!"],
+  ["butterflies", /나비|팔랑팔랑/, "나비가 팔랑팔랑!"],
+  ["icecream", /아이스크림|아이스께끼|아이스깨끼/, "아이스크림이 쏙!"],
+  ["rain", /우산|빗방울|비가와|비가온|비가내|비오는|비보여|비내려|^비와$|소나기/, "톡톡, 우산에 비가 와!"],
+  ["crayons", /크레용|크레파스|색연필|색칠|그림그리|그림그려/, "쓱쓱, 같이 그려 보자!"],
+  ["plane", /비행기|종이비행/, "종이비행기가 휘잉!"],
+  ["gift", /선물|보물상자/, "선물 상자가 짠!"],
+  ["sun", /해님|햇님|햇살|태양|해가떠|해가떴|해가쨍/, "해님이 활짝 웃어!"],
+  ["balloons", /풍선/, "풍선이 두둥실!"],
+];
+const compactLine = text => text.replace(/[\s.,!?'“”~…]/g, "");
+const stopPlay = /무서|무섭|싫|그만|하지마|지마세요|주지마|다쳤|아파|아프|도와줘|위험|속상|슬퍼|울고|다치|괴롭|살려줘/;
+const FORMATIONS = [
+  ["parade", /행진|무리|여러마리|떼로|물고기떼|새떼|물고기들|새들|친구들/],
+  ["wave", /파도|물결/], ["circle", /빙글|동그라미|뱅글/],
+  ["heart", /하트그려|하트만들/], ["race", /경주|시합/], ["peekers", /다같이까꿍|모두까꿍/],
+];
+const MAGIC_ITEMS = { mari: "진주조개", songi: "눈사람", parang: "보물 상자" };
+function playRules(id) {
+  const guests = id === "songi" ? "새" : "물고기";
+  return `아이가 마법을 보여 달라고 하면 네 손에 나타나는 ${MAGIC_ITEMS[id]} 이야기를 해. 함께 노래할 때는 마라카스를 흔들고, ${guests} 친구들이 다 같이 오면 여섯 마리야. 관련 있는 말만 짧게 해.`;
+}
+const GESTURES = {
+  clap: /박수|짝짝|축하|해냈|잘했|생일/,
+  heart: /하트|사랑해|사랑한|좋아해/,
+  music: /춤|노래|마라카스|음악|악기|흔들어/,
+  magic: /마법|선물|보물상자|짜잔/,
+};
+function choosePlay(id, line) {
+  let formation;
+  for (const [key, match] of FORMATIONS) if (match.test(line)) formation = key;
+  if (formation) return { name: "flock", formation };
+  if (GESTURES.magic.test(line)) return { name: "magic" };
+  const trip = TOURS[id].find(t => t.match.test(line));
+  if (trip) return { name: "reef", tour: trip.key };
+  const name = /안아|꼬옥|포옹/.test(line) ? "hug" : /까꿍|숨바꼭질/.test(line) ? "peek"
+    : /슈웅|슝|쌩쌩|빨리헤엄|빨리날아/.test(line) ? "dart"
+    : Object.keys(GESTURES).find(key => GESTURES[key].test(line))
+      || (/안녕|인사해/.test(line) || line.includes(PORTRAITS[id].guest) ? "hello" : "");
+  return { name };
+}
+function playAlong(text, previous) {
+  const face = call.face;
+  if (!face || !text || call.state === "ending" || call.state === "off") return;
+  const line = compactLine(text);
+  if (stopPlay.test(line)) {
+    face.cue = null;
+    face.reaction = null;
+    face.stopPlay = true;
+    return;
+  }
+  const id = call.friend.id;
+  const cue = choosePlay(id, line);
+  const time = performance.now();
+  // A streaming answer can arrive a syllable at a time. Trigger each cue just once.
+  const before = previous && choosePlay(id, previous);
+  if (cue.name && (!before || cue.name !== before.name || cue.tour !== before.tour || cue.formation !== before.formation)) {
+    face.cue = { ...cue, time };
+  }
+  const expression = /윙크|찡긋/.test(line) ? "wink" : /웃어|웃자|깔깔|하하하/.test(line) ? "laugh"
+    : /반짝|깜짝|눈이커/.test(line) ? "wow" : /잘자|코자|졸려/.test(line) ? "sleep" : "";
+  if (expression && !previous) face.expression = { name: expression, until: time + (expression === "wink" ? 760 : 1600) };
+  const reaction = REACTIONS.find(([, match]) => match.test(line));
+  if (reaction && !reaction[1].test(previous)) face.reaction = reaction[0];
+}
 function showMe(text, live) {
   const el = $("capMe");
   el.hidden = !text; el.textContent = text; el.classList.toggle("live", !!live);
-  if (!text || live || call.friend?.id !== "mari" || !call.face) return;
-  const name = /거북|산호/.test(text) ? "reef" : /안녕|물고기/.test(text) ? "hello" : "";
-  if (name && !/무서|무섭|싫어|그만|보여\s*주지|다쳤|아파/.test(text)) {
-    call.face.cue = { name, time: performance.now() };
-  }
+  if (text && !live) playAlong(text);
 }
 let capIdx = -1, capText = "";
-const mentionsReef = text => /거북|산호/.test(text) && /보여|볼까|인사|안녕/.test(text);
 function setCaption(text) {
-  // The live line can deliver only the friend's words. Don't restart a visit on every text fragment.
-  if (call.friend?.id === "mari" && call.face && !$("capMe").textContent
-      && mentionsReef(text) && !mentionsReef(capText)) {
-    call.face.cue = { name: "reef", time: performance.now() };
+  // Some calls only have the friend's transcript. Ignore the initial greeting.
+  if (text && call.childTurns && !$("capMe").textContent) {
+    playAlong(text, compactLine(capText));
   }
   capText = text; capIdx = -1; $("capFriend").hidden = !text; revealCaption(0);
 }
@@ -663,20 +864,303 @@ function revealCaption(i) {
   $("capSaid").textContent = capText.slice(0, i); $("capRest").textContent = capText.slice(i);
 }
 function callChips(id) {
-  return ["안녕!", ...(id === "mari" ? ["산호 보여 줘", "거북 할아버지 안녕!"] : []),
-    "오늘 뭐 했어?", "이야기 들려줘", "노래 불러 줘", "수수께끼 내 줘", "나 칭찬해 줘", "나 속상해", "잘 자!"];
+  return ["안녕!", ...TOURS[id].map(t => t.chip), ...(id === "mari" ? ["거북 할아버지 안녕!"] : []),
+    id === "songi" ? "새 친구들 불러 줘" : "물고기 떼 보여 줘", "마법 보여 줘", "박수 짝짝", "윙크해 줘",
+    "까꿍!", "안아 줘", "사랑해", "무지개 보여 줘", "노래 불러 줘", "오늘 뭐 했어?", "이야기 들려줘",
+    "수수께끼 내 줘", "나 칭찬해 줘", "나 속상해", "잘 자!"];
 }
-function reefReply() {
+function playReply() {
   const last = call.log[call.log.length - 1];
-  if (last?.who !== "me" || call.friend.id !== "mari") return;
-  const text = last.text.replace(/[\s.!?~]/g, "");
-  if (/^(마리야)?안녕(마리야)?$/.test(text))
-    return { face: "happy", say: "반가워, 친구야!", promise: "" };
-  if (!$("stage").querySelector(".reef-button")) return;
-  if (/^(마리야)?(산호|산호마을)(보여줘|보고싶어|구경하자)$/.test(text))
-    return { face: "happy", say: "여기가 우리 산호 마을이야!", promise: "" };
-  if (/^(마리야)?거북(이|할아버지)?(안녕|보여줘|불러줘|보고싶어|어디있어)$/.test(text))
-    return { face: "happy", say: "거북 할아버지, 안녕!", promise: "" };
+  if (last?.who !== "me") return;
+  const line = compactLine(last.text).replace(/^(마리야|송이야|파랑아|파랑이야)/, "");
+  if (stopPlay.test(line)) return;
+  const reply = say => ({ face: "happy", say, promise: "" });
+  if (/^안녕(마리야|송이야|파랑아|파랑이야)?$/.test(line)) return reply("반가워, 친구야!");
+  if (/^까꿍$/.test(line)) return reply("까꿍! 여기 있지!");
+  if (/^(꼭|꼬옥)?안아줘$/.test(line)) return reply("꼬옥 안아 줄게.");
+  if (/^(슈웅|슝|쌩쌩)$/.test(line)) return reply("슝, 빠르지?");
+  if (line.length > 16) return;
+  if (/윙크/.test(line)) return reply("한쪽 눈을 찡긋!");
+  if (/웃어|웃자/.test(line)) return reply("히히, 웃어 볼까?");
+  const cue = choosePlay(call.friend.id, line);
+  if (cue.name === "flock") return reply("친구들아, 모여라!");
+  if (cue.name === "magic") return reply("짠! " + MAGIC_ITEMS[call.friend.id] + " 선물이야!");
+  if (cue.name === "clap") return reply("짝짝짝! 신난다!");
+  const trip = TOURS[call.friend.id].find(t => t.match.test(line));
+  if (trip && $("stage").querySelector(".reef-button")) {
+    return reply(trip.key === "reef" && /거북/.test(line) ? "거북 할아버지, 안녕!" : trip.say);
+  }
+  const reaction = REACTIONS.find(([, match]) => match.test(line));
+  if (reaction) return reply(reaction[2]);
+}
+
+// Called once per frame from the visit director. Only build the current effect, and
+// keep all its paints and shapes in the same removable SVG group.
+function addReactions(svg, id) {
+  let layer, until;
+  const duration = 3400;
+  function draw(name) {
+    let defs = "", art = "", serial = 0;
+    const key = () => `rx-${id}-${serial++}`;
+    function paint(colors, linear = false) {
+      const id = key(), type = linear ? "linearGradient" : "radialGradient";
+      const axis = linear ? 'x2=".3" y2="1"' : 'cx=".36" cy=".28" r=".75"';
+      defs += `<${type} id="${id}" ${axis}>` + colors.map((c,i) =>
+        `<stop offset="${i/(colors.length-1)}" stop-color="${c}"/>`).join("") + `</${type}>`;
+      return `url(#${id})`;
+    }
+    function shape(body) {
+      const id = key();
+      defs += `<g id="${id}">${body}</g>`;
+      return `<use href="#${id}"/>`;
+    }
+    // Animate around a local origin so the scale of each drawing is independent of its path.
+    function place(x, y, body, size = 1, angle = 0, motion = "sway", delay = 0) {
+      return `<g transform="translate(${x} ${y})"><g class="rx-${motion}" style="animation-delay:${delay}s">
+        <g transform="rotate(${angle}) scale(${size})">${body}</g></g></g>`;
+    }
+    const sky = body => `<g class="rx-sky">${body}</g>`;
+    const shine = '<path d="M0-9Q1-1 6 0Q1 1 0 9Q-1 1-6 0Q-1-1 0-9" fill="#fffde4"/>';
+    const twinkles = points => points.map(([x,y,s], i) => place(x,y,shine,s,0,"twinkle",-i*.32)).join("");
+    const halo = (r, color) => {
+      const id = key();
+      defs += `<radialGradient id="${id}"><stop stop-color="#fff"/>
+        <stop offset=".35" stop-color="${color}" stop-opacity=".65"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`;
+      return `<circle r="${r}" fill="url(#${id})"/>`;
+    };
+    const gold = () => paint(["#ffffdf","#ffe866","#ffac2f","#eb752d"]);
+    const sleepy = '<path d="M-8-1q3 4 5 0M3-1q3 4 5 0M-2 4q2 2 4 0" stroke="#793d46" stroke-width="1.4" stroke-linecap="round" fill="none"/>';
+    const starlet = () => shape(`<path d="M-3-15Q0-22 3-15L7-8L15-7Q22-6 17-1L11 5L12 13Q13 20 7 17L0 13L-7 17Q-13 20-12 13L-11 5L-17-1Q-22-6-15-7L-7-8Z"
+      stroke="#fffaaf" stroke-width="1.4" fill="${gold()}"/><path d="M-13-4L-5-6L0-15L-2-4Z" fill="#fff" opacity=".83"/>${name === "moon" ? sleepy : ""}`);
+    // Reserve the middle for the face. Parang's eyes are a little farther apart.
+    const left = id === "parang" ? 91 : 96, right = 400 - left;
+
+    if (name === "flowers") {
+      const nectar = gold();
+      const bloom = colors => {
+        const pink = paint(colors);
+        const petal = `<path d="M0 0C-18-11-7-24 0-17C7-24 18-11 0 0" fill="${pink}" stroke="#fff3e4" stroke-width="1"/>
+          <path d="M0-4L-2-12L1-7" fill="#fff8"/>`;
+        return shape(Array.from({length:5},(_,i) => `<g transform="rotate(${i*72})">${petal}</g>`).join("")
+          + `<circle r="5.5" fill="${nectar}" stroke="#fff3b3"/>`);
+      };
+      const flowers = [bloom(["#fffceb","#ffb6cc","#ff5891"]),bloom(["#fff8df","#ffe775","#ff7f54"])];
+      const petal = shape('<path d="M-6 3Q-5-9 6-7Q8 8-6 3" fill="#ffcade" stroke="#fff5ee"/>');
+      for (let i = 0; i < 16; i++) {
+        art += place((i%2 ? right : left)+i*11%21-10,163+i*13,i%3 ? petal : flowers[i%2],.62+i%4*.1,i*60,"petal",-i*.035);
+      }
+      art += sky(place(131,154,flowers[0],.68,-12) + place(249,132,flowers[1],.48,11));
+    } else if (name === "butterflies") {
+      const butterfly = colors => {
+        const wing = `<path d="M0 1C-1-16-25-27-20-10Q-19-4-12-1C-25 10-8 20 0 3Z"
+          fill="${paint(colors,true)}" stroke="#fff6df" stroke-width="1.4"/>
+          <path d="M-2 0Q-12-12-17-10M-3 2L-9 6" stroke="#fff9" stroke-width="2" fill="none"/>
+          <circle cx="-16" cy="-14" r="2" fill="white"/><circle cx="-12" cy="7" r="2.4" fill="#ffec8b"/>`;
+        return `<g class="rx-flutter">${wing}<g transform="scale(-1 1)">${wing}</g></g>
+          <path d="M-5-12Q0-10 0-3Q0-10 5-12" fill="none" stroke="#663d67" stroke-width="1.3"/>
+          <ellipse rx="2.1" ry="7" fill="#633960"/><circle cy="-6" r="3" fill="#633960"/>`;
+      };
+      const pink = butterfly(["#ffe099","#ff659d","#9746f5"]), blue = butterfly(["#d0ffcf","#49e3fb","#5764e1"]);
+      art = sky(place(153,150,blue,.86,10,"flit") + place(254,150,pink,.55,-21,"flit",-.7))
+        + place(left,226,pink,.84,-17,"flit",-1.6) + place(right,321,blue,.9,18,"flit",-.8)
+        + place(left,358,blue,.6,-14,"flit",-.1) + twinkles([[left,286,.8],[right,235,.68],[right+7,267,.5]]);
+    } else if (name === "icecream") {
+      const cone = `<path d="M-15-2L0 34L15-2Z" fill="${gold()}" stroke="#fff1b2" stroke-width="1.5"/>
+        <path d="M-12 3L5 19M-5 0L8 12M12 3L-5 19M5 0L-8 12M-6 16L2 24M6 16L-2 24" fill="none" stroke="#bc6434" stroke-width="1.4"/>`;
+      const scoop = colors => shape(`<path d="M-17 0A17 17 0 0 1 17 0C22 8 10 7 10 4C8 1 5 2 5 8C5 15-2 13-2 7C-2 1-7 3-9 6C-16 11-23 5-17 0"
+          stroke="white" stroke-width="1.3" fill="${paint(colors,true)}"/>
+        <path d="M-10-6l2-3M6-6l3 2M-1-2l2 1" stroke="#a45259" stroke-width="2.5" stroke-linecap="round"/>`);
+      const mint = scoop(["#f6fff8","#83ffdf","#35c4bb"]), berry = scoop(["#fffbfb","#ffb3d0","#fc5a8b"]);
+      const cherry = `<path d="M0-4Q1-12 7-12" fill="none" stroke="#7fc051" stroke-width="2.5"/><circle r="6.5" fill="${paint(["#fff","#ff5055","#c92255"])}"/>`;
+      const swirl = (a,b) => cone + place(0,-4,a,1,0,"scoop",.08) + place(0,-21,b,.88,0,"scoop",.5)
+        + place(2,-40,cherry,1,0,"scoop",.95);
+      art = place(left,278,swirl(mint,berry),1,-7) + place(right,312,swirl(berry,mint),1,9,"sway",-.78)
+        + twinkles([[left+7,202,.92],[left-10,327,.66],[right,221,.75],[right+10,354,.9]]);
+    } else if (name === "rain") {
+      const umbrella = shape(`<path d="M0-24V17Q0 28 9 24Q13 22 12 17" fill="none" stroke="#ffeb99" stroke-width="4" stroke-linecap="round"/>
+        <path d="M-29 2C-24-30 24-30 29 2Q19-6 11 2Q0-6-11 2Q-19-6-29 2"
+          fill="${paint(["#fff0ae","#ff886e","#dd3664"])}" stroke="white" stroke-width="1.7"/>
+        <path d="M-11 1Q-11-15 0-22Q11-15 11 1Q0-6-11 1" fill="${gold()}"/>`);
+      const drop = shape(`<path d="M0-8Q-9 5 0 6Q9 5 0-8" fill="${paint(["#fff","#a1fdff","#2d8bff"])}" stroke="#fff"/>`);
+      for (let i = 0; i < 14; i++) {
+        art += place((i%2 ? right : left)+i*17%35-17,173+i*12,drop,.59+i%4*.1,6,"shower",-i*.37);
+      }
+      art += sky(place(140,153,umbrella,.96,-9) + twinkles([[212,135,.71],[246,149,.64]]))
+        + place(right,322,umbrella,.79,13,"sway",-.86);
+    } else if (name === "crayons") {
+      const drawLine = (color, highlight, delay) => {
+        const crayon = `<path d="M0 0L-6-11V-39Q0-42 6-39V-11Z" fill="${paint([highlight,color,"#623683"])}" stroke="#fff" stroke-width="1.3"/>
+          <path d="M-6-11H6V-32H-6Z" fill="${color}"/><path d="M-6-13H6M-6-30H6M-3-26V-17" stroke="#fffd" stroke-width="2"/>`;
+        return `<path class="rx-ink" style="animation-delay:${delay}s" d="M-10 0L10 20L-10 40L10 60L-10 80L10 100"
+          fill="none" pathLength="1" stroke="${color}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`
+          + place(0,0,crayon,1,5,"sketch",delay);
+      };
+      art = `<g transform="translate(${left} 215)">${drawLine("#ffe047","#fff4ac",.08)}</g>
+        <g transform="translate(${right} 235) scale(-1 1)">${drawLine("#ff5a99","#fff4f0",.31)}</g>`
+        + twinkles([[left+4,337,.84],[right-9,361,.6],[right+2,179,.91]]);
+    } else if (name === "plane") {
+      const plane = shape(`<path d="M-29-12L29-8L-19 14L-16 0Z" fill="#fafcff" stroke="#fff" stroke-linejoin="round" stroke-width="2"/>
+        <path d="M-16 0L29-8L-12 4L-19 14Z" fill="#578eda"/>
+        <path d="M-12 4L29-8L-1 17Z" fill="${paint(["#fff","#cbf8ff","#52caff"],true)}" stroke="#fff" stroke-linejoin="round" stroke-width="2"/>
+        <path d="M-24-8L-18-3L10-7Z" fill="#ffb164"/><path d="M-32 1Q-46-4-60 1T-83 0" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-dasharray="6 7"/>`);
+      art = sky(place(200,143,plane,1,0,"plane") + `<g transform="translate(400 0) scale(-1 1)">${place(181,174,plane,.56,4,"plane",.56)}</g>`)
+        + twinkles([[left,221,.93],[left-6,247,.52],[right,282,.6],[right+4,226,1.1]]);
+    } else if (name === "gift") {
+      const ribbon = gold();
+      const present = colors => {
+        const paper = paint(colors,true);
+        const lid = `<path d="M0-5C-34-33-10-33 0-5C34-33 10-33 0-5" stroke="#ffdf63" stroke-width="4" fill="none"/>
+          <rect x="-21" y="-7" width="42" height="11" rx="3" fill="${paper}" stroke="#fff" stroke-width="1.5"/>
+          <rect x="-4" y="-7" width="8" height="11" fill="${ribbon}"/>`;
+        return place(0,-27,starlet(),.57,9,"rise",.71)
+          + `<rect x="-18" y="-4" width="36" height="29" rx="4" fill="${paper}" stroke="white" stroke-width="1.6"/>
+            <rect x="-4" y="-3" width="8" height="28" fill="${ribbon}"/>`
+          + place(0,-5,lid,1,0,"lid");
+      };
+      art = place(left,302,present(["#ffdbdb","#ff7797","#c83762"]),.93,-5)
+        + place(right+2,358,present(["#dcfff2","#30dccf","#307dd4"]),.86,6,"sway",-.7)
+        + twinkles([[right-10,221,.82],[left+13,326,.93],[left-5,349,.61]]);
+    } else if (name === "sun") {
+      const rays = Array.from({length:12},(_,i) =>
+        `<path d="M0-26V-32" transform="rotate(${i*30})" stroke="#ffe96b" stroke-width="4.5" stroke-linecap="round"/>`).join("");
+      const sun = `${halo(51,"#ffc835")}<g class="rx-rays">${rays}</g>
+        <circle r="21" fill="${gold()}" stroke="#fff3ab" stroke-width="1.8"/>
+        <circle cx="-12" cy="5" r="3.8" fill="#ff8c63"/><circle cx="12" cy="5" r="3.8" fill="#ff8c63"/>
+        <path d="M-11-2q3-6 6 0M5-2q3-6 6 0M-5 5q5 8 10 0" stroke="#87433e" stroke-width="2.1" stroke-linecap="round" fill="none"/>`;
+      const puff = shape(`<path d="M-20 8C-34 8-32-11-16-8C-8-24 9-20 13-8C32-12 34 8 20 8Z"
+        fill="${paint(["#fff","#fbf6ff","#94d8ff"],true)}" stroke="white" stroke-width="1.4"/>`);
+      art = sky(place(151,153,sun,.98,-8) + place(242,144,puff,.71,0,"sway",-.47))
+        + place(right,241,puff,.65,0,"flit") + place(left,321,puff,.59,0,"flit",-.8)
+        + twinkles([[left,222,.9],[left+5,244,.56],[right,287,1.03],[right-4,336,.64]]);
+    } else if (name === "balloons") {
+      const balloon = colors => shape(`<path d="M0 23C20 36-11 38 1 59" stroke="#fff9bf" stroke-width="1.5" fill="none"/>
+        <path d="M0 20L-4 27H4Z" fill="${colors[2]}"/><ellipse ry="22" rx="18" fill="${paint(colors)}" stroke="#fffeeb" stroke-width="1.1"/>
+        <path d="M-12-5Q-11-13-5-15" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M8 15Q15 8 15 2" fill="none" stroke="#fff7" stroke-width="2.4" stroke-linecap="round"/>`);
+      const colors = [balloon(["#ffedd5","#ff8497","#df277f"]),balloon(["#fffacc","#ffe35a","#ff862b"]),balloon(["#edfff5","#55fce4","#3392e1"])];
+      for (let i = 0; i < 6; i++) {
+        art += place((i%2 ? right : left)+i*11%17-8,196+i*30,colors[i%3],.72+i%3*.11,i%2 ? 7 : -8,"rise",i*.14);
+      }
+    } else if (name === "love") {
+      const heart = colors => shape(`<path d="M0 17C-39-7-15-28 0-14C15-28 39-7 0 17Z" fill="${paint(colors)}" stroke="#ffe9f0" stroke-width="1.1"/>
+        <path d="M-15-8q1-5 6-5" stroke="#fff" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+        <path d="M3 11q16-13 13-19Q14 1 3 11" fill="#ffdcdf"/>`);
+      const pink = heart(["#ffeadc","#ff91a7","#ff3f7d","#ca195e"]);
+      const coral = heart(["#fff4bf","#ffab79","#ff5a66","#d82a4f"]);
+      const bouquet = shape(`<path d="M-14-4Q-20 15 0 38Q18 12 15-9M0-31V38C-13 49 9 53 1 65"
+        fill="none" stroke="#ffe5ad" stroke-width="1.6"/>
+        <g transform="translate(0 -30) rotate(11)">${pink}</g><g transform="translate(-14 -5) rotate(-15) scale(.81)">${coral}</g>
+        <g transform="translate(13 0) rotate(14) scale(.85)">${pink}</g>
+        <path d="M0 38C-15 23-18 51 0 38C16 24 14 52 0 38" stroke="#fff3bc" fill="#f86e86" stroke-width="2"/>
+        <circle cy="38" r="3.5" fill="${gold()}"/>`);
+      art = place(left,267,bouquet,.85,-8) + place(right,323,bouquet,.8,14,"sway",-.86)
+        + place(right,217,pink,.72,14,"rise",.23) + place(left,366,coral,.63,-10,"rise",.55)
+        + twinkles([[left+15,200,.95],[right-13,249,.7],[left-9,323,.8],[right+16,302,1.1]]);
+    } else if (name === "stars") {
+      const comet = shape(`<path d="M0-12Q62-33 131-19Q55-14 0 12" fill="${paint(["#ffc7f200","#ffef9d","#ff98a900"],true)}"/>
+        <path d="M0 3Q70-18 105-13M1-5Q36-26 73-28" stroke="#fff7c0" stroke-width="2" stroke-linecap="round" fill="none"/>
+        ${halo(35,"#ffb72e")}${starlet()}`);
+      art = sky(place(138,147,comet,1.05,-4,"comet") + place(200,136,comet,.57,6,"comet",.66)
+        + twinkles([[107,139,.7],[171,166,.8],[233,145,1.22],[264,119,.7]]))
+        + place(right,249,starlet(),.66,14,"sway",-.45) + place(left,311,starlet(),.51,-10,"sway")
+        + twinkles([[left,290,.76],[right-4,279,.92],[right+13,210,.6]]);
+    } else if (name === "music") {
+      const note = (colors, pair) => shape(`<path fill="${paint(colors,true)}" stroke="#ffffef" stroke-width="1.5" stroke-linejoin="round"
+        d="${pair ? 'M-14-14L14-21V6a9 7-24 1 1-6-6v-10L-8-6V12a9 7-24 1 1-6-6Z' :
+        'M0-21Q21-10 11 2Q11-6 5-6V10a10 8-20 1 1-5-7Z'}"/>
+        <path d="${pair ? 'M-11-11L10-16' : 'M2-15V-4'}" stroke="#fffeff" stroke-width="1.6" stroke-linecap="round"/>`);
+      const mint = note(["#edfff1","#38f6db","#278cdd"],true);
+      const lilac = note(["#fff4df","#ff7ed2","#9140ec"],false);
+      const honey = note(["#fffcea","#ffd845","#ff714c"],false);
+      art = place(left,247,mint,.98,-8,"beat") + place(right,312,lilac,1.18,15,"beat",-.4)
+        + place(left,341,honey,.78,13,"beat",-.3) + place(right,221,mint,.75,8,"beat",-.61)
+        + sky(place(130,155,lilac,.88,-5,"beat",-.42) + place(256,148,honey,.68,16,"beat",-.17))
+        + twinkles([[left+12,298,1.1],[left-16,208,.65],[right+8,249,.94],[right-8,344,.75]]);
+    } else if (name === "party") {
+      const cone = shape(`<path d="M-16-7L0 30L16-7" fill="${gold()}" stroke="#ffefa3" stroke-width="1.4"/>
+        <path d="M-11 4L13-2L9 7L-8 11M-5 17L5 14L2 22L-2 23" fill="#ed497a"/>
+        <ellipse cy="-7" rx="16" ry="6" fill="#723e99" stroke="#ffe791" stroke-width="2"/>
+        <path d="M-4-9C-33-44 12-30-9-24S-22-58-9-60" stroke="#ff8eb5" stroke-width="4" fill="none"/>
+        <path d="M2-7C24-52-12-41 8-29S19-66 26-73" fill="none" stroke="#61ffe7" stroke-width="3.5"/>`);
+      art = place(left,365,cone,.8,-8,"beat") + place(right,366,cone,.8,4,"beat",-.44);
+      const colors = ["#ff5a8f","#fcee5a","#45fce3","#ce92ff","#ffb640"];
+      for (let i = 0; i < 30; i++) {
+        const x = (i%2 ? right : left) + (i*11 % 27) - 13, y = 149 + (i*41 % 153);
+        const foil = `<path d="M-3-6L4-4L3 6L-4 4Z" fill="${colors[i%5]}"/><path d="M-3-6L4-4L-3 1" fill="#fff8"/>`;
+        art += place(x,y,foil,.6+i%4*.16,23*i,"spin",(i%7)*.15);
+      }
+      art += sky(twinkles([[142,140,.9],[187,129,.55],[247,138,1.1]]));
+    } else if (name === "rainbow") {
+      const cloud = shape(`<path d="M-18 10C-37 10-31-11-17-8C-8-30 16-24 18-9C31-10 36 10 18 10Z"
+        stroke="white" stroke-width="1.5" fill="${paint(["#fff","#fffbff","#b2ddff","#aaaeed"],true)}"/>
+        <path d="M-13-7Q-8-16 0-15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`);
+      const band = ["#ff6a83","#ffac51","#ffe977","#67edbb","#59c8ff","#be99ff"].map((color,i) =>
+        `<path class="rx-draw" pathLength="1" d="M115 177A85 ${61-4.7*i} 0 0 1 285 177" stroke="${color}" stroke-width="5.7" fill="none"/>`).join("");
+      art = sky(band + place(116,175,cloud,.88,3) + place(282,176,cloud,.85,-3,"sway",-.55)
+        + twinkles([[151,129,.84],[201,116,1.12],[269,145,.88]]))
+        + twinkles([[left,226,1.16],[left+5,260,.55],[right,233,.72],[right-3,289,1.11]]);
+    } else if (name === "snow") {
+      const ice = shape(`<g stroke="${paint(["#fff","#d6fcff","#76ceff"],true)}" stroke-width="3" stroke-linecap="round" fill="none">
+        ${Array.from({length:6},(_,i) => `<path transform="rotate(${i*60})" d="M0-19V0M-5-15L0-10L5-15"/>`).join("")}</g>
+        <path d="${star(0,0,9,5,6,0)}" fill="#fff" stroke="#67d9ff"/><circle r="3.4" fill="#9addff"/>`);
+      for (let i = 0; i < 10; i++) {
+        art += place((i%2 ? right : left) + i*17%25-12,173+Math.floor(i/2)*44,ice,.33+i*7%5*.14,i*23,"snow",-i*.05);
+      }
+      art += twinkles([[left+6,228,.62],[right-7,199,.83],[right+12,301,1],[left-11,344,.8]]);
+    } else if (name === "bubbles") {
+      const rim = paint(["#fff","#6cfdff","#e69dff","#ffed9c"],true);
+      const bubble = shape(`<circle r="21" fill="${paint(["#e6fffe88","#74f7ff17","#c3a2ff45","#ff92de9c"])}" stroke="${rim}" stroke-width="1.7"/>
+        <path d="M-16-6Q-13-14-6-16" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cy="-16" r="1.75" fill="white"/><path d="M-8 16Q9 22 16 6Q7 16-8 16" fill="#fff9b9"/>`);
+      for (let i = 0; i < 12; i++) {
+        art += place((i%2 ? right : left)+i*7%23-11,194+i*16,bubble,.28+i*5%7*.105,0,"rise",i*.07);
+      }
+      art += twinkles([[left+17,241,.8],[right-12,315,.9],[left-7,330,.6]]);
+    } else if (name === "fireflies") {
+      const light = shape(`${halo(27,"#bcff4c")}<g class="rx-wing" fill="#d5fff5dd" stroke="white" stroke-width=".7">
+        <ellipse cx="-5" cy="-7" rx="3.3" ry="6" transform="rotate(-40 -5 -7)"/>
+        <ellipse cx="5" cy="-7" rx="3.3" ry="6" transform="rotate(40 5 -7)"/></g>
+        <circle cy="-5" r="3" fill="#78566a"/><ellipse ry="6" rx="5" fill="#feff65" stroke="#fcffda"/>
+        <circle cx="-1" cy="-1" r="2.9" fill="#fff"/>`);
+      const glow = shape(`${halo(13,"#eaff47")}<circle r="2.2" fill="#fffccd"/>`);
+      for (let i = 0; i < 14; i++) {
+        art += place((i%2 ? right : left) + i*17%31-15,193+i*53%173,i%3 ? glow : light,.67+i%4*.13,(i%2 ? -19 : 21),"flit",-i*.38);
+      }
+      art += sky(place(133,142,light,.96,13,"flit") + place(238,137,glow,.86,0,"flit",-.71));
+    } else if (name === "moon") {
+      const moon = `${halo(50,"#ffeb8c")}<path d="M7-27A28 28 0 1 0 27 9Q-6 14 7-27"
+        fill="${gold()}" stroke="#fff1b9" stroke-width="1.6"/>
+        <circle cx="-16" cy="-12" r="3" fill="#edac4866"/><circle cx="-18" cy="8" r="3" fill="#ff907d"/>
+        <g transform="translate(-10 4) scale(.8)">${sleepy}</g>`;
+      const star = starlet();
+      art = sky(place(133,157,moon,.99,-9) + place(249,140,star,.84,12,"sway",-.66)
+        + twinkles([[99,142,.7],[169,134,.77],[213,148,.6],[264,159,.6]]))
+        + place(right,235,star,.93,-9,"sway",-.3) + place(left,292,star,.71,9,"sway",-.68)
+        + twinkles([[left+5,235,1],[left-6,315,.62],[right+1,297,1],[right-14,259,.5]]);
+    }
+    // During a tour, leave the small camera window at (118,184) unobstructed.
+    return art && `<defs>${defs}<clipPath id="rx-window">
+      <path clip-rule="evenodd" d="M0 56h400v600H0Z M82 184a36 36 0 1 0 72 0a36 36 0 1 0-72 0"/>
+    </clipPath></defs>${art}`;
+  }
+
+  return (now, mood, effect) => {
+    if (!layer && !effect) return;
+    const done = call.state === "ending" || call.state === "off" || !svg.isConnected || mood === "stop";
+    if (layer && (done || effect || now >= until)) {
+      layer.remove();
+      layer = null;
+      delete svg.dataset.reaction;
+    }
+    if (done || !effect) return;
+    const art = draw(effect);
+    if (!art) return;
+    layer = svgPart(svg, "g", { class: "reaction", "aria-hidden": "true" });
+    layer.style.animationDuration = duration + "ms";
+    layer.innerHTML = art;
+    svg.dataset.reaction = effect;
+    until = now + duration;
+  };
 }
 
 /* ================= drawings ================= */
@@ -914,17 +1398,17 @@ function buildParang(p, vb) {
 const FRIENDS = [
   { id: "mari", name: "마리", kind: "인어 공주", intro: "바닷속 산호 마을에 살아요", voice: "airy", pitch: 1.35, thumb: "100 150 200 200",
     persona: "깊은 바닷속 산호 마을에 사는 상냥한 인어 공주야. 예쁜 조개 모으기와 노래 지어 부르기를 좋아하고, 물고기 친구들을 잘 챙겨.",
-    world: "조개, 산호, 물고기 친구, 거북 할아버지, 파도",
+    world: "산호 마을의 거북 할아버지, 진주 조개와 해마, 보석 동굴의 해파리, 물고기 친구, 파도",
     greet: (c) => `안녕, ${c}! 난 마리야.`,
     build: buildMari, cfg: CFG_MARI },
   { id: "songi", name: "송이", kind: "꼬마 펭귄", intro: "하얀 눈 마을에 살아요", voice: "rounded", pitch: 1.6, thumb: "85 140 230 230",
     persona: "하얀 눈 마을에 사는 씩씩한 꼬마 펭귄이야. 눈썰매 타기와 눈사람 만들기를 좋아하고, 넘어져도 툭툭 털고 다시 일어나.",
-    world: "눈사람, 눈썰매, 얼음집, 물개 친구, 별빛",
+    world: "눈 마을 얼음집의 아기 물개, 눈썰매 타는 토끼, 오로라 아래 스케이트 타는 북극곰, 눈사람",
     greet: (c) => `안녕, ${c}! 난 송이야.`,
     build: buildSongi, cfg: CFG_SONGI },
   { id: "parang", name: "파랑이", kind: "꼬마 상어", intro: "반짝이는 얕은 바다에 살아요", voice: "glassy", pitch: 1.1, thumb: "80 150 240 240",
     persona: "반짝이는 얕은 바다에 사는 장난꾸러기 꼬마 상어야. 튼튼한 이가 자랑이고, 헤엄치기 시합과 숨바꼭질을 좋아해. 씩씩해 보여도 마음이 여리고 친구를 아껴.",
-    world: "미역 숲, 꽃게 친구, 문어 아저씨, 모래성, 헤엄치기 시합",
+    world: "모래성의 꽃게 친구, 미역 숲의 문어 아저씨, 바다 골짜기의 아기 고래, 헤엄치기 시합",
     greet: (c) => `안녕, ${c}! 난 파랑이야.`,
     build: buildParang, cfg: CFG_PARANG },
 ];
@@ -983,7 +1467,9 @@ function layersFor(id) {
     portrait: [0,0,1024,1536], "eyes-closed": eyes, "mouth-open": mouth,
     "eyes-soft": eyes, "eyes-half": eyes, "eyes-near": eyes,
     "mouth-part": mouth, "mouth-small": mouth, "mouth-mid": mouth, "mouth-round": mouth,
-    "eyes-think": think,
+    "eyes-think": think, "eyes-left": think, "eyes-right": think, "eyes-wink": think,
+    "eyes-wow": think, "eyes-laugh": think, "eyes-sad": think, "eyes-sleep": think,
+    "smile-laugh": mouth, "smile-sad": mouth, "smile-wow": mouth,
   };
 }
 
@@ -1055,17 +1541,22 @@ function loadPortrait(face, id) {
   function draw(now, blink, open, width, dt) {
     const mood = svg.dataset.face;
     const snuggling = visit(now, mood);
-    const smile = snuggling || (["love", "laugh", "proud"].includes(mood) && now - face.emotionAt < 540);
+    const age = now - face.emotionAt;
+    const smile = snuggling || (["love", "proud"].includes(mood) && age < 540);
     const lookingUp = mood === "thinking" || now < face.thinkUntil || svg.dataset.visit === "dart"
       || (mood === "curious" && now - face.emotionAt < 1050);
     // Eyelids ease back open after a smile. A regular blink may interrupt it.
     smileLids = Math.max(0, Math.min(1, smileLids + (smile ? -dt/95 : dt/145)));
     const gap = Math.min(blink, smileLids);
+    const expression = now < face.expression?.until ? face.expression.name : face.look || (lookingUp ? "think"
+      : mood === "sleepy" ? "sleep" : mood === "sad" ? "sad"
+      : mood === "surprised" && age < 1550 ? "wow" : mood === "laugh" && age < 1250 ? "laugh" : "");
     const lids = gap < .18 ? layers["eyes-closed"]
       : gap < .36 ? layers["eyes-near"] || layers["eyes-closed"]
       : gap < .62 ? layers["eyes-half"] : gap < .87 ? layers["eyes-soft"]
-      : lookingUp ? layers["eyes-think"] : null;
-    const lips = open < .08 ? null : open < .21 ? layers["mouth-part"]
+      : layers["eyes-" + expression];
+    const lips = open < .08 ? layers["smile-" + expression] : open < .21 ? layers["mouth-part"]
+      : expression === "laugh" && open > .51 && layers["smile-laugh"] ? layers["smile-laugh"]
       : width < .38 && layers["mouth-round"] ? layers["mouth-round"]
       : open < .41 && layers["mouth-small"] ? layers["mouth-small"]
       : open < .61 && layers["mouth-mid"] ? layers["mouth-mid"] : layers["mouth-open"];
@@ -1096,53 +1587,182 @@ const HUGS = {
 const ease = t => .5 - .5 * Math.cos(Math.PI * Math.min(1, Math.max(0,t)));
 const REEF_SECONDS = 8.4;
 
-// Turn the camera toward the reef. Keep the same animated face in the corner
-// so the eyes and mouth still follow the call while Grandpa swims past.
-function addReef(svg, portrait, toggle) {
+// Positions in the phone's viewBox. Each visitor has a route in, a greeting
+// around three seconds, and a route out. Ground visitors also cast a shadow.
+function travelPose(key, t, quiet) {
+  const enter = quiet ? 1 : ease((t - 1.28) / 1.72);
+  const leave = quiet ? 0 : ease((t - 5.65) / 1.75);
+  const arc = Math.sin(Math.PI * enter), away = Math.sin(Math.PI * leave);
+  const bob = quiet ? 0 : Math.sin(t * 3.5);
+  const crossing = enter + leave;
+  const x = 200 + 270 * (crossing - 1);
+  const atRest = enter * (1 - leave);
+  if (quiet) t = 0;
+  switch (key) {
+    case "snow": { // Belly slide, then a little flipper push off the snow.
+      const hop = Math.max(0, 1 - ((t - 3.6) / .32) ** 2);
+      return [x + 29*arc, 342 - 24*hop + 24*leave - 13*arc, -9*arc + 3*bob + 9*away, .64 + .42*enter, 408 + 24*leave];
+    }
+    case "sled": { // The sled comes over the hill and takes a jump on its way out.
+      const lane = 232 - 32*enter - 54*arc + 274*leave;
+      const snow = 240 + 176*enter + 63*leave;
+      const size = .09 + .91*enter + .2*leave;
+      return [lane, snow - 74*size - 68*away, -12*arc - 21*Math.sin(2*Math.PI*leave), size, snow];
+    }
+    case "aurora": { // Curving skate tracks, with the bear leaning into each turn.
+      const turn = quiet ? 0 : Math.sin(t * 2.6);
+      return [x + 25*turn, 348 + 9*turn*bob, -16*arc + turn*8 + 13*away, .65 + .37*atRest, 425 + 9*turn*bob - 28*(1-atRest)];
+    }
+    case "castle": { // Sideways steps and two little claw clicks.
+      const step = Math.sin(t * 10);
+      return [400 - x + step*8, 350 - 9*Math.abs(step), step*5, .84 + .21*atRest, 417];
+    }
+    case "kelp": { // Peek out of the seaweed, then jet off with a twist.
+      const peek = quiet ? 0 : 116*Math.sin(ease((t-1.32)/.88)*Math.PI);
+      return [332 - 132*enter + 174*leave - peek, 533 - 205*enter - 214*leave - peek*.63 + bob*6,
+        18*arc + 19*away + bob*4, .43 + .63*atRest];
+    }
+    case "whale":
+      return [x, 475 - 151*enter + 75*leave - 64*arc - 50*away + 7*bob, 12*enter + 14*leave + 4*bob, .46 + .53*atRest];
+    case "pearl": { // A loop around the pearl, then a climb past the camera.
+      const loop = 2*Math.PI*enter;
+      return [200 - 102*(1-enter) + 61*Math.sin(loop) + 256*leave, 466 - 140*enter - 58*(1-Math.cos(loop)) - 68*leave + bob*8,
+        -16*Math.sin(loop) + 19*away + 4*bob, .43 + .69*atRest];
+    }
+    case "jelly":
+      return [201 + 25*Math.sin(t*1.85), 556 - 232*enter - 330*leave + 12*bob, 7*Math.sin(t*1.85), .67 + .38*atRest];
+    default: // Grandpa turtle
+      return [10 + 182*enter + 238*leave, 403 - 79*enter - 85*leave + 5*bob, bob*3 - 12*leave, .34 + .68*enter - .36*leave];
+  }
+}
+
+// Secondary motion follows the guest, behind the artwork and away from the eyes.
+function addTrail(view) {
+  const shadow = svgPart(view, "ellipse", { fill: "#25104d", opacity: .2, rx: 68, ry: 8 });
+  const layer = svgPart(view, "g");
+  const motes = Array.from({ length: 14 }, () => svgPart(layer, "circle", { stroke: "white", "stroke-width": .8 }));
+  return (key, t, quiet, x, y, roll, size, ground) => {
+    shadow.style.display = ground ? "" : "none";
+    if (ground) {
+      const depth = size * Math.min(1, 88/(ground-y));
+      shadow.setAttribute("transform", `translate(${x} ${ground}) scale(${depth})`);
+    }
+    layer.style.display = quiet ? "none" : "";
+    if (quiet) return;
+    const colors = { castle: "#ffd379", pearl: "#fff0f7", jelly: "#94edff", aurora: "#dcfffe" };
+    layer.setAttribute("fill", colors[key] || (ground ? "#fff" : "#c4faff66"));
+    motes.forEach((mote, i) => {
+      const a = (t*(ground ? 1.47 : .66) + i*.347) % 1;
+      const side = i%2 ? 1 : -1;
+      let dx, dy;
+      if (ground) { // Powder kicked up from the runners or little feet.
+        dx = side*(53 + 80*a) + (key === "sled" ? -69*a : 0);
+        dy = ground - y - (15 + i%5*9)*4*a*(1-a);
+      } else if (key === "whale" && t > 3 && t < 5.7) {
+        dx = 45 + side*(8 + i%4*14)*a;
+        dy = -45 - (36 + i%3*11)*4*a*(1-a);
+      } else if (key === "jelly" || key === "pearl") {
+        dx = 96*Math.cos(i*2.3 + 3*a);
+        dy = 102 - 209*a;
+      } else {
+        dx = side*(74 + 21*Math.sin(6*a + i)) - 46*a;
+        dy = 85 - 171*a;
+      }
+      mote.setAttribute("transform", `translate(${x + dx*size} ${y + dy*size}) scale(${size * Math.sin(Math.PI*a)})`);
+      mote.setAttribute("r", 1.9 + i%4);
+    });
+  };
+}
+
+// Keep the live face in a round corner window while we look around.
+function addTours(id, svg, portrait, toggle) {
   const stage = svg.parentElement;
   const view = svgPart(svg, "g", { class: "reef-view", visibility: "hidden" });
   svg.insertBefore(view, portrait);
-  const sea = svgPart(view, "image", { x: 0, y: 56, width: 400, height: 600 });
-  const turtle = svgPart(view, "g", { class: "turtle" });
-  const crop = svgPart(turtle, "clipPath", { id: "flipper-frame" });
+  const scenery = svgPart(view, "g");
+  const trail = addTrail(view);
+  const visitor = svgPart(view, "g", { class: "turtle" });
+  const crop = svgPart(visitor, "clipPath", { id: "visitor-frame" });
   svgPart(crop, "rect", { x: -120, y: -80, width: 240, height: 160 });
-  const frame = svgPart(turtle, "g", { "clip-path": "url(#flipper-frame)" });
-  // The top four poses wave and blink, the bottom four form a swimming stroke.
-  const sheet = svgPart(frame, "image", { width: 480, height: 640 });
-  let pose = -1;
-  function changePose(index) {
-    if (index === pose) return;
-    sheet.setAttribute("x", -120 - 240 * (index % 2));
-    sheet.setAttribute("y", -80 - 160 * Math.floor(index / 2));
-    pose = index;
-  }
-
+  const frame = svgPart(visitor, "g", { "clip-path": "url(#visitor-frame)" });
   const hi = svgPart(view, "g", { class: "turtle-hello", "text-anchor": "middle" });
   svgPart(hi, "path", { fill: "white", d: "M-38 -25H38a16 16 0 0 1 16 16V9a16 16 0 0 1 -16 16H5L-5 35l-2 -10H-38a16 16 0 0 1 -16 -16V-9a16 16 0 0 1 16 -16Z" });
-  svgPart(hi, "text", { y: -7, fill: "#17655e", "font-size": 12 }).textContent = "거북 할아버지";
+  const label = svgPart(hi, "text", { y: -7, fill: "#17655e", "font-size": 12 });
   svgPart(hi, "text", { y: 15, fill: "#123e60", "font-size": 21 }).textContent = "안녕!";
 
   const camera = svgPart(svg, "g");
   svg.insertBefore(camera, portrait);
   camera.append(portrait);
-  const mask = svgPart(svg, "clipPath", { id: "mari-window" });
-  const circle = svgPart(mask, "circle", { cx: 200, cy: 261 });
-  const rim = svgPart(camera, "circle", { cx: 200, cy: 261, fill: "none", stroke: "#fff", "stroke-width": 9 });
+  const mask = svgPart(svg, "clipPath", { id: "tour-window" });
+  const cy = id === "mari" ? 261 : 277;
+  const circle = svgPart(mask, "circle", { cx: 200, cy });
+  const rim = svgPart(camera, "circle", { cx: 200, cy, fill: "none", stroke: "#fff", r: 0 });
 
   const btn = document.createElement("button");
   btn.className = "reef-button";
   btn.type = "button";
-  btn.style.setProperty("--turtle", `url("${picture("mari", "turtle")}")`);
-  btn.onclick = toggle;
-  function setOpen(open) {
-    btn.setAttribute("aria-pressed", String(open));
-    btn.setAttribute("aria-label", open ? "마리에게 돌아가기" : "산호 마을에서 거북 할아버지 만나기");
-    if (open) {
-      stage.style.setProperty("--scene", `url("${picture("mari", "reef")}")`);
+  const trips = TOURS[id].map(info => ({ ...info, ready: false }));
+  let active, next = 0, pose;
+  function nextTrip() {
+    for (let i = 0; i < trips.length; i++) {
+      const trip = trips[(next + i) % trips.length];
+      if (trip.ready) return trip;
+    }
+  }
+  function updateButton() {
+    btn.setAttribute("aria-pressed", String(!!active));
+    if (active) {
+      btn.setAttribute("aria-label", call.friend.name + "에게 돌아가기");
+      return;
+    }
+    const trip = nextTrip();
+    if (!trip) return;
+    btn.setAttribute("aria-label", `${trip.place}에서 ${trip.guest} 만나기`);
+    btn.style.setProperty("--guest", `url("${picture(id, trip.sprite)}")`);
+    btn.style.setProperty("--frame", trip.key === "reef" ? "23.5% -1% / 400% auto" : "13% 3% / 310% auto");
+  }
+  btn.onclick = () => toggle(nextTrip());
+
+  // Only expose a destination once both pictures have loaded. A missing optional
+  // destination is skipped without interrupting the portrait or the current trip.
+  function load(trip) {
+    trip.back = svgPart(scenery, "image", { x: 0, y: 56, width: 400, height: 600 });
+    trip.sheet = svgPart(frame, "image", { width: 480, height: trip.key === "reef" ? 640 : 320 });
+    let waiting = 2;
+    for (const [image, file] of [[trip.back, trip.key], [trip.sheet, trip.sprite]]) {
+      image.style.display = "none";
+      image.onload = () => {
+        if (--waiting || svg.parentElement !== stage) return;
+        trip.ready = true;
+        updateButton();
+        if (trip === trips[0]) {
+          stage.append(btn);
+          trips.slice(1).forEach(load);
+        }
+      };
+      image.onerror = () => { trip.back.remove(); trip.sheet.remove(); };
+      image.setAttribute("href", picture(id, file));
+    }
+  }
+  load(trips[0]);
+
+  function select(trip) {
+    if (active) {
+      active.back.style.display = active.sheet.style.display = "none";
+      next = (trips.indexOf(active) + 1) % trips.length;
+    }
+    active = trip;
+    updateButton();
+    stage.style.setProperty("--scene", `url("${picture(id, trip?.key || "portrait")}")`);
+    if (trip) {
+      pose = -1;
+      trip.back.style.display = trip.sheet.style.display = "";
+      label.textContent = trip.guest;
+      svg.dataset.tour = trip.key;
       view.removeAttribute("visibility");
-      camera.setAttribute("clip-path", "url(#mari-window)");
+      camera.setAttribute("clip-path", "url(#tour-window)");
     } else {
-      stage.style.setProperty("--scene", `url("${picture("mari", "portrait")}")`);
+      delete svg.dataset.tour;
       view.setAttribute("visibility", "hidden");
       hi.setAttribute("visibility", "hidden");
       camera.removeAttribute("clip-path");
@@ -1150,48 +1770,210 @@ function addReef(svg, portrait, toggle) {
       rim.setAttribute("r", 0);
     }
   }
-  setOpen(false);
-  let pending = 2;
-  for (const [image, file] of [[sea, "reef"], [sheet, "turtle"]]) {
-    image.onload = () => {
-      if (--pending === 0 && svg.parentElement === stage) stage.append(btn);
-    };
-    image.onerror = () => view.remove();
-    image.setAttribute("href", picture("mari", file));
-  }
 
+  // Each sheet has two columns. Grandpa also has a second pair of rows for swimming.
+  function changePose(index) {
+    if (index === pose) return;
+    active.sheet.setAttribute("x", -120 - 240 * (index % 2));
+    active.sheet.setAttribute("y", -80 - 160 * Math.floor(index / 2));
+    pose = index;
+  }
   function draw(t, duration, quiet) {
     const edge = Math.min(t, duration - t);
-    // Crop inside the portrait's edges before moving the circular window.
     const p = quiet ? 1 : ease((edge - .29) / .49);
     const radius = quiet ? 112 : 460 - 348 * ease(edge / .46);
     circle.setAttribute("r", radius);
     rim.setAttribute("r", radius - 4);
     rim.setAttribute("stroke-width", 3 + 6*p);
-    camera.setAttribute("transform", `translate(${200 - 82*p} ${261 - 77*p}) scale(${1 - .68*p}) translate(-200 -261)`);
+    camera.setAttribute("transform", `translate(${200 - 82*p} ${cy + (184-cy)*p}) scale(${1 - .68*p}) translate(-200 -${cy})`);
     const pan = quiet ? .5 : ease(t / REEF_SECONDS);
-    sea.setAttribute("transform", `translate(${-4 - 32*pan} ${-23 + 13*pan}) scale(1.11)`);
+    active.back.setAttribute("transform", `translate(${-4 - 32*pan} ${-23 + 13*pan}) scale(1.11)`);
 
-    const approach = quiet ? 1 : ease((t - 1.4) / 1.65);
-    const leave = quiet ? 0 : ease((t - 5.65) / 1.65);
-    const bob = quiet ? 0 : Math.sin(t * 3.5);
-    const x = 10 + 182 * approach + 238 * leave;
-    const y = 403 - 79 * approach - 85 * leave + 5 * bob;
-    const size = .34 + .68 * approach - .36 * leave;
-    turtle.setAttribute("transform", `translate(${x} ${y}) rotate(${bob*3 - 12*leave}) scale(${size})`);
+    const key = active.key;
+    const path = travelPose(key, t, quiet);
+    const [x, y, roll, size] = path;
+    visitor.setAttribute("transform", `translate(${x} ${y}) rotate(${roll}) scale(${size})`);
+    trail(key, t, quiet, ...path);
     const wave = quiet || (t >= 3 && t < 5.7);
     hi.setAttribute("visibility", wave ? "visible" : "hidden");
-    hi.setAttribute("transform", `translate(226 ${181 + bob*2})`);
+    hi.setAttribute("transform", `translate(218 ${181 + (quiet ? 0 : 2*Math.sin(t*3.5))})`);
     if (quiet) changePose(2);
     else if (wave) {
       const beat = (t - 3) % 1.16;
       changePose(t > 5.5 || beat < .13 ? 0 : beat < .32 || beat > .93 ? 1 : beat > .54 && beat < .76 ? 3 : 2);
-    } else {
+    } else if (key === "reef") {
       const stroke = [4, 5, 6, 7, 6, 5];
       changePose(stroke[Math.floor(t * 6) % stroke.length]);
-    }
+    } else if (key === "sled") changePose(0);
+    else changePose(Math.sin(t * (key === "castle" ? 10 : 4.8)) > 0 ? 1 : 0);
   }
-  return { get ready() { return pending === 0; }, setOpen, draw };
+  return { find: key => trips.find(t => t.ready && t.key === key), nextTrip, select, draw };
+}
+
+function addMagicButton(stage, face) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "magic-button";
+  button.setAttribute("aria-label", "반짝 마법 효과 바꾸기");
+  button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 44 44">
+    <path d="M9 36L25 20" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+    <path d="M9 36L25 20" fill="none" stroke="#74dcff" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M25 4Q26 2 28 5L31 11L38 12Q41 12 39 15L34 20L35 27Q35 30 32 28L26 25L19 28Q16 29 17 26L18 19L13 14Q11 12 14 11L21 10Z"
+      stroke="#fff" stroke-width="1.8" fill="#ffcf37"/>
+    <path fill="white" d="M8 3Q8 8 13 9Q8 10 8 15Q7 10 2 9Q7 8 8 3M27 30Q28 36 34 36Q28 37 27 43Q26 37 20 36Q26 35 27 30"/>
+  </svg>`;
+  let index = 0;
+  button.onclick = () => {
+    face.reaction = REACTIONS[index][0];
+    const pose = { love: "heart", party: "clap", music: "music", gift: "magic" }[face.reaction];
+    if (pose && !face.svg.dataset.visit) face.cue = { name: pose, time: performance.now() };
+    index = (index + 1) % REACTIONS.length;
+  };
+  stage.append(button);
+}
+
+// One six-cell sheet per friend. The entire flock runs on the call's animation clock.
+function addFlock(svg, id, face) {
+  const layer = svgPart(svg, "g", { class: "flock", visibility: "hidden", "pointer-events": "none", "aria-hidden": "true" });
+  const defs = svgPart(layer, "defs"), ref = "flock-" + id;
+  const sheet = svgPart(defs, "image", { id: ref, width: 216, height: 96 });
+  const crop = svgPart(defs, "clipPath", { id: ref + "-cell" });
+  svgPart(crop, "rect", { x: -36, y: -24, width: 72, height: 48 });
+
+  // Two matching pen strokes draw a heart between the visitors.
+  const heart = svgPart(layer, "g", { fill: "none", stroke: "#ff6099", "stroke-linecap": "round",
+    "stroke-width": 5, "stroke-dasharray": 1, visibility: "hidden" });
+  for (const side of [-1, 1]) {
+    const half = svgPart(heart, "g", { transform: `scale(${side} 1)` });
+    const path = { d: "M0 -14 C19 -43 54 -16 25 8 L0 30", pathLength: 1 };
+    svgPart(half, "path", { ...path, stroke: "#fff", "stroke-width": 8 });
+    svgPart(half, "path", path);
+  }
+  const cast = Array.from({ length: 6 }, (_, i) => {
+    const member = svgPart(layer, "g");
+    const frame = svgPart(member, "g", { "clip-path": `url(#${ref}-cell)` });
+    svgPart(frame, "use", { href: "#" + ref, x: -36 - 72*(i%3), y: -24 - 48*Math.floor(i/3) });
+    return member;
+  });
+  function draw(t, mode, quiet) {
+    if (!draw.ready) return;
+    if (t < 0 || t >= 5.8) {
+      layer.setAttribute("visibility", "hidden");
+      heart.setAttribute("visibility", "hidden");
+      return;
+    }
+    if (quiet) t = 2.9;
+    const edge = Math.min(t, 5.8 - t);
+    const gather = ease(edge / 1.95);
+    const cross = 2*ease(t / 5.8) - 1;
+    const pulse = Math.sin(t * (id === "songi" ? 6 : 3.5));
+    layer.setAttribute("visibility", "visible");
+    heart.setAttribute("visibility", mode === "heart" ? "visible" : "hidden");
+    if (mode === "heart") {
+      const ink = ease((edge - .8) / 1.45);
+      heart.setAttribute("stroke-dashoffset", 1 - ink);
+      heart.setAttribute("opacity", Math.min(1, ink*4));
+      heart.setAttribute("transform", `translate(200 377) scale(${1 + .065*Math.sin(7*t)})`);
+    }
+    // The two lanes below the chin and the narrow strips beside the cheeks
+    // remain clear of the eyes and mouth on both tall and short screens.
+    cast.forEach((member, i) => {
+      const row = Math.floor(i / 2), side = i%2 ? 1 : -1;
+      const beat = Math.sin(t * (id === "songi" ? 8 : 4) - i*.75);
+      let x, y, angle = beat*6, size = .73, dir = 1;
+      if (mode === "peekers") {
+        const peek = ease((t - row*.55) / .95) * ease((5.8 - t - (2-row)*.4) / .9);
+        const shy = ease((t-2.5)/.42) - ease((t-2.92)/.42);
+        x = 200 + side*(246 - (row === 2 ? 157 : 136)*peek + 21*shy);
+        y = [237, 298, 373][row] + 6*beat;
+        size = row === 2 ? .93 : .69;
+        dir = -side;
+        angle += side*(12 - 7*peek);
+      } else if (mode === "heart") {
+        const approach = ease((edge - .16*row) / 1.58);
+        x = 200 + side*(245 - approach*[132,180,158][row] + 2*beat);
+        y = [358, 360, 397][row] + 3*beat;
+        dir = -side;
+        size = row === 2 ? .71 : .65;
+        angle += side*[3,-13,9][row];
+      } else if (mode === "circle") {
+        // Perspective makes the front half of the orbit larger.
+        const phase = i*Math.PI/3 + t*2.28;
+        const depth = Math.sin(phase);
+        x = 200 + (101 - 19*pulse)*Math.cos(phase);
+        y = 377 + 23*depth;
+        dir = depth > 0 ? -1 : 1;
+        size = (.64 + .13*depth) * ease(edge / 1.18);
+        angle = 16*dir*Math.cos(phase);
+      } else if (mode === "race" && !quiet) {
+        // Each pair starts from the opposite bank. The lead changes halfway.
+        dir = row === 1 ? -1 : 1;
+        const p = Math.max(0, Math.min(1, (t - row*1.49) / 2.82));
+        x = 200 + dir*(506*(p - .5) + side*27*Math.sin(p*2*Math.PI));
+        y = 377 + side*20 + beat*3;
+        size = .84;
+      } else if (mode === "wave") {
+        const phase = 5.1*t - i*1.14;
+        x = 200 + 343*cross + (2.5 - i)*47;
+        y = 378 + 19*Math.sin(phase);
+        angle = 17*Math.cos(phase);
+        size = .68;
+      } else {
+        // A diamond formation sweeps in, pauses to nod, then glides away.
+        const rank = Math.floor((i + 1)/2);
+        x = 200 + 300*(ease((t-3.38)/2.42) - ease((2.42-t)/2.42)) + 50*(1.5-rank) + 5*pulse;
+        y = 377 + (i === 0 || i === 5 ? 0 : side*20) + 3*beat;
+        size = i === 0 || i === 5 ? .9 : .72;
+        angle += 8*gather*Math.sin(t*6 - rank);
+      }
+      member.setAttribute("transform", `translate(${x} ${y}) rotate(${angle}) scale(${dir*size} ${size})`);
+    });
+  }
+  draw.ready = false;
+  sheet.onload = () => {
+    // Some browsers also fire a load event for each of the six <use> copies.
+    if (!svg.isConnected || draw.ready) return;
+    draw.ready = true;
+    let index = 0;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "flock-button";
+    btn.setAttribute("aria-label", (id === "songi" ? "새" : "물고기") + " 친구들 모두 부르기");
+    btn.style.setProperty("--flock", `url("${picture(id, "flock")}")`);
+    btn.onclick = () => {
+      face.cue = { name: "flock", formation: FORMATIONS[index][0], time: performance.now() };
+      index = (index + 1) % FORMATIONS.length;
+    };
+    svg.parentElement.append(btn);
+  };
+  sheet.onerror = () => layer.remove();
+  sheet.setAttribute("href", picture(id, "flock"));
+  return draw;
+}
+
+// The first and last few poses are shared with the hugs. In between, use
+// four dedicated drawings for each gesture, keeping only one sheet visible.
+function performGesture(name, t, quiet, show, face) {
+  const edge = quiet ? 2 : Math.min(t, 4.4 - t);
+  if (edge < .16) return show("hello");
+  if (edge < .27) return show("reach");
+  if (edge < .38) return show("welcome");
+  if (quiet) return show(name, 3);
+  if (name === "clap") {
+    const beat = [0,1,2,3,3,2,1];
+    show(name, beat[Math.floor((t-.38)*13) % beat.length]);
+    if (t > 1.15 && t < 1.93) face.look = "laugh";
+  } else if (name === "music") {
+    const beat = [1,2,2,1,3,3];
+    show(name, edge < .58 ? 0 : beat[Math.floor(t*7.5) % beat.length]);
+    if (t > 1.14 && t < 1.85) face.look = "wink";
+  } else if (name === "heart") {
+    show(name, edge < .53 ? 0 : edge < .73 ? 1 : edge < 1.15 || edge > 1.89 ? 2 : 3);
+    if (edge > 1.94) face.look = "laugh";
+  } else {
+    show(name, edge < .71 ? 0 : edge < 1.08 ? 1 : edge < 1.38 ? 2 : 3);
+    if (edge > 1.12 && edge < 2.05) face.look = "wow";
+  }
 }
 
 // A brief visit uses the face clock, so it stops with the call and has no outstanding timers.
@@ -1203,15 +1985,36 @@ function addVisits(id, face, actor, base) {
   const arms = svgPart(actor, "g", { class: "arms" });
   actor.insertBefore(arms, base.nextSibling);
   const drawings = {};
-  let current;
+  let current, tile;
   // A frame with the guest replaces the free-moving guest in the same paint.
   // Never cross-fade: it makes the original hand show through the hug.
-  function show(name) {
+  function show(name, index) {
     const drawing = drawings[name];
-    if (drawing === current) return;
-    if (current) current.setAttribute("opacity", 0);
-    if (drawing) drawing.setAttribute("opacity", 1);
-    current = drawing;
+    if (drawing !== current) {
+      if (current) current.setAttribute("opacity", 0);
+      if (drawing) drawing.setAttribute("opacity", 1);
+      current = drawing;
+      tile = null;
+    }
+    if (drawing && index != null && index !== tile) {
+      drawing.setAttribute("x", -1024 * (index % 2));
+      drawing.setAttribute("y", 704 - 768 * Math.floor(index / 2));
+      tile = index;
+    }
+  }
+  const crop = svgPart(arms, "clipPath", { id: "gesture-frame" });
+  svgPart(crop, "rect", { x: 0, y: 704, width: 1024, height: 768 });
+  const gestures = svgPart(arms, "g", { "clip-path": "url(#gesture-frame)" });
+  // Delay larger optional sheets until requested. The portrait can keep talking
+  // while they load, even when the connection drops altogether.
+  const requested = new Set();
+  function prepare(name) {
+    if (requested.has(name)) return;
+    requested.add(name);
+    const art = svgPart(gestures, "image", { width: 2048, height: 1536, opacity: 0 });
+    art.onload = () => { drawings[name] = art; };
+    art.onerror = () => art.remove();
+    art.setAttribute("href", picture(id, name));
   }
   const guest = svgPart(svg, "g", { class: "guest", visibility: "hidden" });
   const poses = ["visitor", "wave"].map(() => svgPart(guest, "image", {
@@ -1250,53 +2053,68 @@ function addVisits(id, face, actor, base) {
     };
     image.onerror = () => {
       if (!required) return image.remove();
-      guest.remove(); arms.remove(); hearts.remove();
+      guest.remove(); hearts.remove();
+      for (const image of Object.values(files)) image.remove();
     };
     image.setAttribute("href", picture(id, name));
   }
 
   let scene = "", last = "", start = 0, direction = 1, caught, position, queued = false;
-  let toured = false, reefEnd;
+  let reefEnd, paused = false;
+  const toured = new Set();
+  const react = addReactions(svg, id);
+  const flock = addFlock(svg, id, face);
+  addMagicButton(stage, face);
   let next = performance.now() + 1600 + Math.random() * 1800;
-  const reef = id === "mari" ? addReef(svg, actor.parentNode, () => {
+  const tours = addTours(id, svg, actor.parentNode, trip => {
     face.cue = null;
     const now = performance.now();
-    if (scene !== "reef") begin("reef", now);
+    if (scene !== "reef") begin("reef", now, trip);
     else if (reduced.matches) finish(now);
     else reefEnd = Math.min(reefEnd, (now - start) / 1000 + .8);
-  }) : null;
-  function begin(name, now) {
+  });
+  function begin(name, now, trip, formation) {
+    if (scene === "flock") { flock(-1); delete svg.dataset.flock; }
     // A tap while the guest is greeting brings it directly into the friend's arms.
     caught = name === "hug" && scene === "hello" ? position : null;
     scene = name; start = now - (caught ? 450 : 0);
     direction = name === "hug" || name === "hello" || Math.random() < .5 ? 1 : -1;
     svg.dataset.visit = name;
+    svg.toggleAttribute("data-gesture", !!GESTURES[name]);
     hearts.classList.remove("burst");
+    if (name === "flock" || GESTURES[name]) {
+      guest.setAttribute("visibility", "hidden");
+      show(null);
+      if (name === "flock") svg.dataset.flock = formation || pick(FORMATIONS)[0];
+      return;
+    }
     if (name === "reef") {
-      toured = true;
+      toured.add(trip.key);
       reefEnd = REEF_SECONDS;
       queued = false;
       show(null);
       guest.setAttribute("visibility", "hidden");
       invite.hidden = true;
-      reef.setOpen(true);
-      reef.draw(0, reefEnd, reduced.matches);
+      tours.select(trip);
+      tours.draw(0, reefEnd, reduced.matches);
       return;
     }
     hi.setAttribute("transform", `translate(${-direction * 12} 3) scale(.85)`);
     for (const pose of poses) pose.setAttribute("transform", `scale(${direction} 1)`);
   }
   function finish(now) {
+    if (scene === "flock") { flock(-1); delete svg.dataset.flock; }
     if (scene === "reef") {
-      reef.setOpen(false);
+      tours.select(null);
       invite.hidden = false;
     }
     guest.setAttribute("visibility", "hidden");
     show(null);
     hearts.classList.remove("burst");
     delete svg.dataset.visit;
+    delete svg.dataset.gesture;
     last = scene; scene = "";
-    next = now + (reef && !toured ? 4500 + Math.random() * 3000 : 8000 + Math.random() * 12500);
+    next = now + (!toured.size ? 4500 + Math.random() * 3000 : 8000 + Math.random() * 12500);
     if (queued) { queued = false; begin("hug", now); }
   }
   invite.onclick = () => {
@@ -1316,23 +2134,41 @@ function addVisits(id, face, actor, base) {
   }
   return (now, mood) => {
     const quiet = reduced.matches;
-    if (stage.parentElement.dataset.state === "ending") {
+    face.look = null;
+    react(now, face.stopPlay ? "stop" : mood, face.reaction);
+    face.reaction = null;
+    if (face.stopPlay || stage.parentElement.dataset.state === "ending") {
+      paused = true;
+      face.stopPlay = false;
+      face.expression = null;
+      face.cue = null;
       if (scene) { queued = false; finish(now); }
       return false;
     }
     // A request may arrive while the optional illustrations are downloading.
     const cue = face.cue;
+    const trip = cue?.tour && tours.find(cue.tour);
+    if (cue && GESTURES[cue.name]) prepare(cue.name);
+    const ready = cue && (cue.tour ? trip : cue.name === "flock" ? flock.ready
+      : GESTURES[cue.name] ? drawings[cue.name] : !pending);
     if (cue && now - cue.time > 5000) face.cue = null;
-    else if (cue && (cue.name === "reef" ? reef?.ready : !pending)) {
+    else if (ready) {
       face.cue = null;
-      if (scene !== cue.name && (cue.name === "reef" || !scene)) begin(cue.name, now);
+      if (cue.name !== scene || cue.tour !== svg.dataset.tour || cue.formation !== svg.dataset.flock) {
+        queued = false;
+        if (scene === "reef" && !trip) finish(now);
+        show(null);
+        begin(cue.name, now, trip, cue.formation);
+      }
     }
-    if (pending && scene !== "reef") return false;
-    if (!scene && now > next && !quiet && !["thinking","sad","sleepy"].includes(mood)) {
-      // Introduce the fish first, then show Mari's reef once per call.
-      const choices = ["hello","hug","dart","peek"].filter(name => name !== last);
-      begin(!last ? "hello" : reef?.ready && !toured ? "reef"
-        : last === "hello" || last === "reef" ? "hug" : pick(choices), now);
+    if (pending && !scene) return false;
+    if (!scene && !paused && !face.cue && !svg.dataset.reaction && now > next && !quiet && !["thinking","sad","sleepy"].includes(mood)) {
+      // Take turns between near-camera play and outings. Don't repeat a tour automatically.
+      const choices = ["hello","hug","dart","peek", ...(flock.ready ? ["flock"] : [])].filter(name => name !== last);
+      const outing = tours.nextTrip();
+      if (last && last !== "reef" && outing && !toured.has(outing.key)) begin("reef", now, outing);
+      else begin(!last ? "hello" : last === "hello" ? "hug"
+        : last === "reef" && toured.size === 2 && flock.ready ? "flock" : pick(choices), now);
     }
     if (!scene) {
       const wave = now - waveAt;
@@ -1340,13 +2176,24 @@ function addVisits(id, face, actor, base) {
       return false;
     }
     const t = (now-start)/1000;
-    const duration = scene === "reef" ? reefEnd : quiet ? 1.9 : scene === "hug" ? 5.2 : scene === "hello" ? 3.9 : 2.2;
+    const duration = scene === "reef" ? reefEnd : quiet ? 1.9 : scene === "flock" ? 5.8
+      : GESTURES[scene] ? 4.4 : scene === "hug" ? 5.2 : scene === "hello" ? 3.9 : 2.2;
     if (t >= duration) {
       finish(now);
       return false;
     }
     if (scene === "reef") {
-      reef.draw(t, duration, quiet);
+      tours.draw(t, duration, quiet);
+      return false;
+    }
+    if (scene === "flock") {
+      flock(t, svg.dataset.flock, quiet);
+      if (!quiet && t > .83 && t < 1.6) face.look = "left";
+      if (!quiet && t > 3.9 && t < 4.72) face.look = "right";
+      return false;
+    }
+    if (GESTURES[scene]) {
+      performGesture(scene, t, quiet, show, face);
       return false;
     }
     if (scene === "hug") {
@@ -1375,6 +2222,8 @@ function addVisits(id, face, actor, base) {
     }
     if (scene === "peek") {
       // A shy peek from the side, a second little hop, then back the same way.
+      if (t > .49 && t < 1.47) face.look = direction > 0 ? "left" : "right";
+      if (quiet) { swim(120, 396, 0, .84, true, false); return false; }
       const hop = Math.sin(Math.PI * t / duration);
       swim(-10 + 119 * hop, 394 + 18 * Math.cos(4 * Math.PI * t / duration), -16 * hop, .84, hop > .96, false);
       return false;
@@ -1693,6 +2542,7 @@ function buildRules(f, greeting) {
   return [
     `너는 지금 어린이와 영상통화를 하는 이야기 속 친구 "${f.name}"야. ${f.persona}`,
     `네가 사는 곳의 것들(${f.world})을 이야기에 자주 넣어. 통화가 끝날 때까지 ${f.name}로서만 말해.`,
+    playRules(f.id),
     ``,
     `[통화하는 아이]`,
     n ? `- 이름은 ${n}. 부를 때는 "${callName()}"라고 해. 나이는 ${age}살이야.` : `- 이름은 몰라. "친구야"라고 불러. 나이는 ${age}살이야.`,
@@ -1754,7 +2604,7 @@ function offlineReply(wrap) {
     const pr = th.promise || pick(THEMES.filter((t) => t.promise)).promise;
     return { face: "love", say: goodbye(pr), promise: pr };
   }
-  const visit = reefReply();
+  const visit = playReply();
   if (visit) return visit;
   if (n % 3 === 1) {
     const st = th.story || pick(THEMES.filter((t) => t.story)).story;

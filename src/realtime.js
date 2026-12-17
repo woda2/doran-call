@@ -55,7 +55,9 @@ function oaChain(size, found) {
   return [...new Set([...known.filter((m) => seen.includes(m)), ...seen.slice(0, 2), ...known])];
 }
 function oaSession(model, f, withText, voiceName) {
-  const input = { turn_detection: { type: "server_vad", silence_duration_ms: 900, prefix_padding_ms: 300, create_response: true, interrupt_response: true } };
+  // Keep more of the first syllable and leave younger children a little longer between words.
+  const input = { turn_detection: { type: "server_vad", silence_duration_ms: settings.age <= 4 ? 800 : 700,
+    prefix_padding_ms: 450, create_response: true, interrupt_response: true } };
   if (withText) input.transcription = { model: "gpt-4o-mini-transcribe", language: "ko" };
   return { type: "realtime", model, instructions: buildRules(f, "", true), audio: { input, output: { voice: voiceName } } };
 }
@@ -111,7 +113,7 @@ const userText = (text) => ({ type: "conversation.item.create", item: { type: "m
 const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
 
 /* ----- one call ----- */
-const rtFresh = () => ({ on: false, line: null, mic: null, track: null, src: null, an: null, buf: null, levelWorks: false, bufEvents: false,
+const rtFresh = () => ({ on: false, line: null, mic: null, track: null, src: null, an: null, buf: null, levelWorks: false, responseId: "",
   greeted: false, spoke: false, busy: false, pending: false, redo: false, stale: false, queue: "",
   speaking: false, said: "", feel: "", spokeAt: 0, heard: false, ending: false, bye: 0,
   waitId: 0, thinkId: 0, connectId: 0, endId: 0, watch: 0 });
@@ -120,8 +122,11 @@ const rt = rtFresh();
 function rtSend(o) { try { const dc = rt.line && rt.line.dc; if (dc && dc.readyState === "open") dc.send(JSON.stringify(o)); } catch (e) {} }
 // Stop whatever the friend is saying or about to say.
 function rtHush() {
-  if (rt.busy) { rt.stale = true; rtSend({ type: "response.cancel" }); }
-  if (rt.busy || rt.speaking) rtSend({ type: "output_audio_buffer.clear" });
+  if (rt.busy) rtSend({ type: "response.cancel" });
+  if (rt.busy || rt.speaking) {
+    rt.stale = true;
+    rtSend({ type: "output_audio_buffer.clear" });
+  }
   rt.speaking = false; clearInterval(rt.watch);
 }
 // If no answer starts, do not leave the child looking at a thinking face.
@@ -146,8 +151,12 @@ function rtAsk(text) {
   rtGuard();
 }
 function rtMicOff() { if (rt.track) rt.track.enabled = false; clearTimeout(rt.waitId); }
+function rtDiscardInput() {
+  rtMicOff(); rt.heard = false;
+  rtSend({ type: "input_audio_buffer.clear" });
+}
 function rtListen() {
-  if (!rt.track) return;
+  if (!rt.track || document.hidden) { setState("idle"); return; }
   clearTimeout(rt.thinkId);
   rt.heard = false; rt.track.enabled = true;
   showMe("", true); setState("listening");
@@ -200,23 +209,31 @@ function rtCaption() {
 function rtQuiet() {
   clearInterval(rt.watch);
   if (!rt.on || !rt.speaking) return;
-  rt.speaking = false; revealCaption(rt.said.length);
+  rt.speaking = false; rt.stale = true; revealCaption(rt.said.length);
   if (rt.ending) { if (rt.bye >= 2) finishCall(); return; }
   if (Date.now() - call.startedAt > settings.minutes * 60000) { rtFarewell(); return; }
   if (handsFree && $("scrCall").dataset.mode === "voice") rtListen(); else setState("idle");
 }
-// Only for browsers that do not report when playback ends: wait for the sound to fall quiet, or for about as long as the words take.
+// A stop event is immediate, but on some phones a turn gets only a start event.
+// Watch every completed response. Don't count pre-playback silence as the end.
 function rtWatchEnd() {
   clearInterval(rt.watch);
-  const t0 = performance.now(), est = Math.max(900, rt.said.length * 200 - (t0 - rt.spokeAt)) + 800;
-  let quiet = 0;
+  const t0 = performance.now(), est = rt.said ? Math.max(1200, rt.said.length * 200 - (t0 - rt.spokeAt) + 750) : 5000;
+  let quietSince = 0;
   rt.watch = setInterval(() => {
-    const now = performance.now();
-    if (rt.levelWorks) { quiet = rtLevel() < 0.008 ? quiet + 150 : 0; if (quiet >= 750 || now - t0 > est + 8000) rtQuiet(); }
-    else if (now - t0 > est) rtQuiet();
-  }, 150);
+    const now = performance.now(), level = rtLevel();
+    if (level > .015) rt.levelWorks = true;
+    if (rt.levelWorks && level >= 0 && level < .008) {
+      if (!quietSince) quietSince = now;
+      if (now - quietSince >= 500) { rtQuiet(); return; }
+    } else quietSince = 0;
+    if (now - t0 > est + (rt.levelWorks && level >= 0 ? 8000 : 0)) rtQuiet();
+  }, 100);
 }
 function rtEvent(ev) {
+  // A previous reply can finish clearing after the next one has started.
+  const responseId = ev.response_id || ev.response?.id;
+  if (ev.type !== "response.created" && responseId && rt.responseId && responseId !== rt.responseId) return;
   switch (ev.type) {
     case "input_audio_buffer.speech_started":
       if (call.state !== "listening") break;
@@ -235,16 +252,19 @@ function rtEvent(ev) {
       if (!t) break;
       const row = call.log.find((r) => r.id && r.id === ev.item_id) || call.log.find((r) => r.who === "me" && !r.text);
       if (row) row.text = t; else call.log.push({ who: "me", text: t });
-      if (call.state !== "listening") showMe(t, false);
+      // Late transcripts belong in the log, not on top of the child's next turn.
+      const newer = row && call.log.slice(call.log.indexOf(row) + 1).some(r => r.who === "me");
+      if (!newer && call.state !== "listening" && !rt.ending) showMe(t, false);
       break;
     }
     case "response.created":
       rt.busy = true; rt.pending = false; rt.stale = false; rt.said = "";
+      rt.responseId = responseId || ""; rt.levelWorks = false;
       if (rt.queue) { rt.stale = true; rtSend({ type: "response.cancel" }); break; } // something newer is waiting: drop this answer
       if (rt.ending && rt.bye === 1) rt.bye = 2;
       break;
     case "output_audio_buffer.started":
-      rt.bufEvents = true; if (!rt.stale) rtSpeaking();
+      if (!rt.stale) rtSpeaking();
       break;
     case "response.output_audio_transcript.delta":
     case "response.audio_transcript.delta":
@@ -254,9 +274,9 @@ function rtEvent(ev) {
     case "response.output_audio_transcript.done":
     case "response.audio_transcript.done": {
       const t = String(ev.transcript || rt.said).replace(/\s+/g, " ").trim();
-      if (!t) break;
+      if (rt.stale || !t) break;
       call.log.push({ who: "friend", text: t });
-      if (!rt.stale) { rt.said = t; rtCaption(); }
+      rt.said = t; rtCaption();
       break;
     }
     case "response.done": {
@@ -269,14 +289,14 @@ function rtEvent(ev) {
       }
       if (rt.redo) { rt.redo = false; rtSend({ type: "response.create" }); rt.pending = true; rtGuard(); break; }
       if (rt.queue) { const q = rt.queue; rt.queue = ""; rtAsk(q); break; }
-      if (rt.speaking) { if (!rt.bufEvents) rtWatchEnd(); }
+      if (rt.speaking) rtWatchEnd();
       else if (rt.ending) { if (rt.bye >= 2) finishCall(); }
       else if (call.state === "thinking" && !rt.pending) setState("idle");
       break;
     }
     case "output_audio_buffer.stopped":
     case "output_audio_buffer.cleared":
-      rt.bufEvents = true; rtQuiet();
+      rtQuiet();
       break;
     case "error": {
       const e = ev.error || {}, what = String(e.code || "") + " " + String(e.message || "");

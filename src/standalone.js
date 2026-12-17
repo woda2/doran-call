@@ -20,7 +20,7 @@ try {
   }
 } catch (e) {}
 // The device voice turns tinny when pushed far from its own pitch, so each friend only leans a little.
-const TONE = { mari: 1.1, songi: 1.2, parang: 1.0 };
+const TONE = { mari: 1.05, songi: 1.1, parang: 1 };
 const VOICESTORE = "doran.voice.v1";
 voice.pick = "";
 try { voice.pick = localStorage.getItem(VOICESTORE) || ""; } catch (e) {}
@@ -36,7 +36,7 @@ function tryVoice() {
   if (!voice.synth) { $("voiceState").textContent = "이 브라우저는 소리를 못 내요."; return; }
   try {
     voice.synth.cancel();
-    const u = new SpeechSynthesisUtterance("안녕! 나는 마리야. 오늘은 뭐 하고 놀았어?");
+    const u = new SpeechSynthesisUtterance("안녕! 난 마리야.");
     u.lang = "ko-KR"; u.rate = 1; u.pitch = TONE.mari;
     const v = findVoice($("setVoice").value); if (v) u.voice = v;
     voice.utter = u; voice.synth.speak(u);
@@ -178,7 +178,7 @@ async function tryElVoice(f) {
   unlockAudio();
   elNote("목소리를 만드는 중이에요.");
   try {
-    const url = await clip(id, `안녕! 나는 ${f.name}야. 오늘은 뭐 하고 놀았어?`, key, $("setElModel").value === "quick" ? "quick" : "rich");
+    const url = await clip(id, `안녕! 난 ${f.name}야.`, key, $("setElModel").value === "quick" ? "quick" : "rich");
     const el = audioEl(); el.muted = false; el.src = url; await el.play();
     elNote("");
   } catch (e) { elNote(String((e && e.message) || e) + "."); }
@@ -333,7 +333,12 @@ function afterSpeak(tok) {
   if (tok !== call.token || call.state !== "speaking") return;
   if (autoListen() && $("scrCall").dataset.mode === "voice") {
     ear.silent = 0;
-    setTimeout(() => { if (tok === call.token && call.state === "speaking") listen(false); }, 250);
+    // Let the speaker tail drain, then recheck in case the child switched modes.
+    setTimeout(() => {
+      if (tok !== call.token || call.state !== "speaking" || voice.current) return;
+      if (!document.hidden && $("scrCall").dataset.mode === "voice" && autoListen()) listen(false);
+      else setState("idle");
+    }, 100);
   } else setState("idle");
 }
 
@@ -386,12 +391,14 @@ function listen(fromTap) {
   // Some phones never close a turn by themselves, so close it here: a moment after the child
   // stops talking, or after a long quiet wait. If the browser then stays silent, settle anyway.
   const endTurn = () => {
+    if (settled || ear.rec !== rec) return;
     clearTimeout(ear.quietId); clearTimeout(ear.waitId);
     try { rec.stop(); } catch (e) {}
-    clearTimeout(ear.forceId); ear.forceId = setTimeout(settle, 1500);
+    if (!settled) { clearTimeout(ear.forceId); ear.forceId = setTimeout(settle, 1500); }
   };
   ear.end = endTurn;
   rec.onresult = (ev) => {
+    if (settled || tok !== call.token || ear.rec !== rec) return;
     let fin = "", tmp = "";
     for (let i = 0; i < ev.results.length; i++) {
       const r = ev.results[i];
@@ -399,8 +406,13 @@ function listen(fromTap) {
     }
     gotFinal = !!fin && !tmp;
     ear.heard = (fin + " " + tmp).trim();
-    if (tok === call.token && ear.rec === rec) showMe(ear.heard, true);
-    if (ear.heard) { clearTimeout(ear.waitId); clearTimeout(ear.quietId); ear.quietId = setTimeout(endTurn, gotFinal ? 900 : 2500); }
+    showMe(ear.heard, true);
+    if (ear.heard) {
+      clearTimeout(ear.waitId); clearTimeout(ear.quietId);
+      // Android can supply a final phrase without sending onend. Keep the
+      // longer grace period for unfinished words only.
+      ear.quietId = gotFinal ? setTimeout(settle, 300) : setTimeout(endTurn, 2500);
+    }
   };
   rec.onerror = (ev) => { err = (ev && ev.error) || "error"; };
   rec.onend = settle;
@@ -427,12 +439,17 @@ function onMic() {
 /* ================= the friend's mind ================= */
 // spoken: for the live voice line, where the friend hears and speaks directly instead of reading and writing text.
 // How each friend sounds on a live voice call.
-const MANNER = { mari: "맑고 상냥한 언니처럼, 노래하듯 부드럽게", songi: "통통 튀고 귀엽게, 신이 나서 살짝 들뜬 듯이", parang: "씩씩하고 장난기 있게, 힘차고 시원시원하게" };
+const MANNER = {
+  mari: "맑고 다정한 목소리로, 둘이 나란히 바다를 구경하듯 부드럽게",
+  songi: "밝고 가볍게, 재미있는 걸 발견한 순간에만 톡 튀게",
+  parang: "씩씩하고 장난스럽게, 웃음이 살짝 묻어나는 편안한 목소리로",
+};
 function buildRules(f, greeting, spoken) {
   const age = settings.age, n = settings.name.trim(), th = theme();
   return [
     `너는 지금 어린이와 영상통화를 하는 이야기 속 친구 "${f.name}"야. ${f.persona}`,
     `네가 사는 곳의 것들(${f.world})을 이야기에 자주 넣어. 통화가 끝날 때까지 ${f.name}로서만 말해.`,
+    playRules(f.id),
     spoken ? `아이의 말은 목소리로 들어와. 어린아이라 발음이 또렷하지 않을 수 있으니 뜻을 헤아려 들어. 괄호 없이 글로 들어오는 말은 아이가 화면에서 고른 말이야.`
       : `아이의 말은 "아이:"로 시작하는 줄로 들어와. 목소리를 받아 적은 것이라 틀린 글자가 있을 수 있어.`,
     spoken ? `둥근 괄호 안에 든 글은 아이의 말이 아니라 무대 뒤에서 건네는 쪽지야. 쪽지는 소리 내어 읽지 말고, 거기 적힌 대로만 해.` : ``,
@@ -445,10 +462,10 @@ function buildRules(f, greeting, spoken) {
       `- 통화 중에 아이가 들려준 얘기를 기억해 뒀다가 자연스럽게 이어 가.`,
       `[목소리]`,
       `- 언제나 한국어로만 말해. 한국에서 나고 자란 사람의 자연스러운 서울말 억양과 발음으로 말해.`,
-      `- ${MANNER[f.id] || "밝고 다정하게"} 말해. 어린이 방송 진행자처럼 밝고 따뜻하게.`,
-      `- 책 읽듯이 낱말마다 끊지 말고 부드럽게 이어서 말해. 빠르기는 보통보다 조금 느긋하게.`,
-      `- 마음에 따라 목소리를 바꿔. 신날 때는 높고 가볍게, 달랠 때는 낮고 포근하게, 비밀 이야기는 소곤소곤.`,
-      `- "우와", "음", "헤헤" 같은 소리를 가끔 섞어도 좋아. 매번 넣지는 마.`,
+      `- ${MANNER[f.id] || "밝고 다정하게"} 말해. 바로 옆의 친구 한 명에게 말을 건네듯 해.`,
+      `- 말을 한 호흡에 부드럽게 이어 줘. 또박또박 말하되 낱말마다 끊거나 끝을 길게 늘이지 마.`,
+      `- 아이가 한 말에 바로 짧게 반응해. 신나면 살짝 들뜨고, 속상할 땐 낮고 포근하게 말해.`,
+      `- 물음에 답할 때는 감탄사나 인사로 시작하지 말고 바로 대답해. "우와"나 "헤헤"는 어울릴 때만 가끔 써.`,
       `- 아이가 말을 마칠 때까지 기다려 줘.`,
     ] : [
       `- 소리 내어 읽을 글만 써. 숫자는 한글로 쓰고, 기호, 그림 글자, 괄호, 영어 글자는 쓰지 마.`,
@@ -508,7 +525,7 @@ function offlineReply(wrap) {
     const pr = th.promise || pick(THEMES.filter((t) => t.promise)).promise;
     return { face: "love", say: goodbye(pr), promise: pr };
   }
-  const visit = reefReply();
+  const visit = playReply();
   if (visit) return visit;
   if (n % 3 === 1) return { face: "happy", say: th.story || pick(THEMES.filter((t) => t.story)).story, promise: "" };
   const [face, say] = OFFLINE[n % OFFLINE.length];
@@ -843,7 +860,7 @@ function init() {
   $("btnMic").addEventListener("click", onMic);
   $("btnKeys").addEventListener("click", () => {
     typedOnce = true;
-    if (call.state === "listening") { if (rt.on) { rtMicOff(); showMe("", false); } abortListening(); setState("idle"); }
+    if (call.state === "listening") { if (rt.on) { rtDiscardInput(); showMe("", false); } abortListening(); setState("idle"); }
     setMode("type"); $("txtSay").focus();
   });
   $("btnToVoice").addEventListener("click", () => { typedOnce = false; setMode("voice"); onMic(); });
@@ -867,7 +884,7 @@ function init() {
   $("btnAgain").addEventListener("click", () => { if (call.friend) openRing(call.friend); });
   $("btnHome").addEventListener("click", () => show("scrHome"));
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && call.state === "listening") { if (rt.on) { rtMicOff(); showMe("", false); } abortListening(); setState("idle"); }
+    if (document.hidden && call.state === "listening") { if (rt.on) { rtDiscardInput(); showMe("", false); } abortListening(); setState("idle"); }
   });
   setMode("voice");
   renderHome(); renderStatus();

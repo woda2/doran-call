@@ -131,6 +131,7 @@ const json = (status, body) => ({ status, headers: cors, contentType: 'applicati
     check(mode, 'secret uses the real key', secret.auth === 'Bearer sk-test-openai');
     check(mode, 'call uses the pass, sdp body', callReq.auth === 'Bearer ek_test_gpt-realtime-2.1-mini' && /application\/sdp/.test(callReq.type) && callReq.body === 'v=0 fake-offer', callReq);
     check(mode, 'spoken rules', !/답하는 모양/.test(secret.body.session.instructions) && /쪽지/.test(secret.body.session.instructions) && /하늘/.test(secret.body.session.instructions));
+    check(mode, 'preserves the start and gives younger children a longer pause', r.session.vad.prefix_padding_ms === 450 && r.session.vad.silence_duration_ms === 800);
     checkChildSpeech(mode, secret.body.session.instructions, /(열|10)\s*글자/);
     await t.page.evaluate(() => window.__rtc.loud(0.5));
     await t.say('안녕, 하늘아! 나는 마리야. 오늘 뭐 하고 놀았어?');
@@ -180,7 +181,12 @@ const json = (status, body) => ({ status, headers: cors, contentType: 'applicati
     await t.emit({ type: 'input_audio_buffer.speech_started' });
     await t.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'item_2' });
     await t.emit({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'item_2', transcript: '상어는 뭐 먹어?' });
-    await t.say('상어는 작은 물고기를 먹어.'); await t.emit({ type: 'output_audio_buffer.stopped' });
+    await t.say('상어는 작은 물고기를 먹어.', { id: 'r4' });
+    await t.emit({ type: 'response.output_audio_transcript.done', response_id: 'r3', transcript: '늦게 온 노래' });
+    await t.emit({ type: 'output_audio_buffer.cleared', response_id: 'r3' });
+    check(mode, 'previous response cannot end the next answer', (await t.st()) === 'speaking' && !(await mic(t)).enabled);
+    check(mode, 'previous caption stays cleared', (await t.page.textContent('#capFriend')).includes('작은 물고기'));
+    await t.emit({ type: 'output_audio_buffer.stopped', response_id: 'r4' });
     check(mode, 'idle again', (await t.st()) === 'idle');
     // hang up
     const n1 = (await t.sent()).length;
@@ -215,6 +221,7 @@ const json = (status, body) => ({ status, headers: cors, contentType: 'applicati
     const secret = t.api.find((x) => x.path === '/v1/realtime/client_secrets');
     r.session = [secret.body.session.model, secret.body.session.audio.output.voice];
     check(mode, 'smart model and chosen voice', r.session[0] === 'gpt-realtime-2.1' && r.session[1] === 'sage', r.session);
+    check(mode, 'shorter pause for older children', secret.body.session.audio.input.turn_detection.silence_duration_ms === 700);
     checkChildSpeech(mode, secret.body.session.instructions, /(스무|20)\s*글자/);
     await t.page.evaluate(() => window.__rtc.loud(0.5));
     await t.say('안녕! 오늘 뭐 했어?', { buf: false });
@@ -224,6 +231,32 @@ const json = (status, body) => ({ status, headers: cors, contentType: 'applicati
     await t.page.evaluate(() => window.__rtc.loud(0));
     await t.until('listening', 4000);
     check(mode, 'listens by itself, mic on', (await mic(t)).enabled === true);
+    // The phone reports the start but loses the stop event. Each turn
+    // independently checks the sound, including the pause before it begins.
+    await t.emit({ type: 'input_audio_buffer.speech_started' });
+    await t.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'before_delay' });
+    await t.say('물고기가 우리한테 인사하러 왔어!', { id: 'missing_stop' });
+    await t.page.waitForTimeout(850);
+    check(mode, 'does not mistake pre-playback silence for the end', (await t.st()) === 'speaking' && !(await mic(t)).enabled);
+    await t.page.evaluate(() => window.__rtc.loud(0.5));
+    await t.page.waitForTimeout(450);
+    await t.page.evaluate(() => window.__rtc.loud(0));
+    await t.until('listening', 2200);
+    check(mode, 'returns to listening even with a missing stop event', (await mic(t)).enabled === true);
+    await t.emit({ type: 'input_audio_buffer.speech_started' });
+    await t.page.click('#btnKeys');
+    await t.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'discarded' });
+    check(mode, 'switching to typing discards unsubmitted speech', (await t.st()) === 'idle' && !(await mic(t)).enabled
+      && (await t.sent()).some(e => e.type === 'input_audio_buffer.clear'));
+    await t.page.click('#btnToVoice');
+    await t.emit({ type: 'input_audio_buffer.speech_started' });
+    await t.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'hidden' });
+    await t.say('같이 놀자!', { id: 'background' });
+    await t.page.evaluate(() => Object.defineProperty(document, 'hidden', { value: true, configurable: true }));
+    await t.emit({ type: 'output_audio_buffer.stopped', response_id: 'background' });
+    check(mode, 'never opens the microphone in the background', (await t.st()) === 'idle' && !(await mic(t)).enabled);
+    await t.page.evaluate(() => { delete document.hidden; });
+    await t.page.click('#btnMic');
     await t.emit({ type: 'input_audio_buffer.speech_started' });
     await t.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'a1' });
     await t.page.evaluate(() => window.__skew(6 * 60000)); // past the five minutes
