@@ -1,4 +1,4 @@
-// Builds index.html: one self-contained page, served as-is by GitHub Pages or any static host.
+// Builds index.html, served alongside assets/ by GitHub Pages or any static host.
 // Drawings, face engine and styles come from src/artifact.html (the Claude artifact version);
 // the voice, ears and Claude API parts come from src/standalone.js and src/brain.js,
 // and the live voice line (OpenAI realtime) from src/realtime.js.
@@ -6,7 +6,8 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 
-const art = readFileSync("src/artifact.html", "utf8");
+// The preview lives in src/, while the published page lives beside assets/.
+const art = readFileSync("src/artifact.html", "utf8").replaceAll("../assets/", "assets/");
 const MARK = "/* ================= capabilities ================= */";
 
 const css = art.slice(art.indexOf("<style>") + 7, art.indexOf("</style>"));
@@ -86,13 +87,9 @@ try { version = String(Number(execSync("git rev-list --count HEAD", { encoding: 
 const grown = "<strong>보호자께</strong>";
 if (!markup.includes(grown)) throw new Error("guardian note not found");
 markup = markup.replace(grown, `<strong>보호자께 <span class="ver">· 버전 ${version}</span></strong>`);
-const friends = '<ul class="friends" id="friendList"></ul>';
-if (!markup.includes(friends)) throw new Error("home anchor not found");
-markup = markup.replace(friends, '<p class="notice" id="noticeLine" role="status" hidden></p>\n    ' + friends);
 
 const extraCss = `
 .call[data-mode="voice"] .chips{display:none}
-.notice{background:var(--surface);border:2px solid var(--sun-ring);border-radius:16px;padding:12px 14px;color:var(--ink);font-size:.95rem;line-height:1.5}
 .keyrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .elvoices{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .elrow{display:flex;align-items:center;gap:8px}
@@ -127,11 +124,6 @@ const html = `<!doctype html>
 <title>도란도란 전화</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
-:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);box-sizing:border-box}
-*,*::before,*::after{box-sizing:border-box}
-body{margin:0}
-img{max-width:100%}
-[hidden]{display:none!important}
 ${css}${extraCss}</style>
 </head>
 <body>

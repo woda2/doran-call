@@ -1,3 +1,7 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>도란도란 전화</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
@@ -5,6 +9,7 @@
 /* Layout: a one-screen phone app. Contact cards, then a ringing screen, then the friend fills the
    screen like a video feed while captions and a three-button call bar float over it. */
 :root{
+  color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
   --bg:#E6F4F6; --surface:#FFFFFF; --ink:#14324B; --ink-soft:#56748A; --line:#C9E0E6;
   --accent:#FF6F91; --accent-ink:#CF3667; --sun:#FFC83D; --sun-ink:#4A3300; --sun-ring:rgba(255,200,61,.6);
   --call:#1FAE68; --hang:#EC4B40; --on-strong:#FFFFFF;
@@ -26,8 +31,11 @@
   --accent:#FF86A3; --accent-ink:#FF9DB4; --sun:#FFCF57; --call:#27BD74; --hang:#F25D52; color-scheme:dark;
 }
 
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%}
-body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.5;overflow:hidden;word-break:keep-all}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:17px;line-height:1.5;overflow:hidden;word-break:keep-all}
+img{max-width:100%}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
@@ -40,25 +48,89 @@ svg.ic{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;str
 svg.ic.solid{fill:currentColor;stroke:none}
 
 /* ---------- home ---------- */
-.home-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.home-top h1{font-size:1.9rem;line-height:1.15}
-.quiet{background:transparent;border:2px solid var(--line);border-radius:999px;padding:8px 16px;color:var(--ink-soft);flex:none}
-.hello{font-family:var(--font-display);font-size:1.4rem;color:var(--ink)}
-.friends{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
-.friend-card{width:100%;display:grid;grid-template-columns:88px minmax(0,1fr) 56px;align-items:center;gap:14px;text-align:left;
-  background:var(--surface);border:2px solid var(--line);border-radius:var(--r-card);padding:12px 14px 12px 12px}
-.friend-card:active{transform:scale(.985)}
-.thumb{width:88px;height:88px;border-radius:22px;overflow:hidden;background:var(--line)}
-.thumb svg,.ring-portrait svg,.stage svg{width:100%;height:100%;display:block}
-.who{min-width:0;display:flex;flex-direction:column;gap:2px}
-.who .name{font-family:var(--font-display);font-size:1.5rem;line-height:1.2}
-.who .kind{color:var(--ink-soft);font-size:.95rem}
-.go{width:56px;height:56px;border-radius:50%;background:var(--call);color:var(--on-strong);display:grid;place-items:center}
-.grown{margin-top:auto;border-top:2px dashed var(--line);padding-top:14px;display:flex;flex-direction:column;gap:8px;color:var(--ink-soft);font-size:.9rem}
-.grown strong{color:var(--ink);font-weight:400;font-family:var(--font-display);font-size:1rem}
-.status{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-.status li{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px}
-.status .k{color:var(--ink)}
+body:has(.home:not([hidden]),.ring:not([hidden])){
+  background:#079ec9 url(../assets/home/reef.webp) center/100% 100% no-repeat;
+}
+@media(min-aspect-ratio:11/10){
+  body:has(.home:not([hidden]),.ring:not([hidden])){background-image:url(../assets/home/reef-wide.webp)}
+}
+.home,.ring{--sea-ink:#133c62;--sea-shadow:#075e90;--mint:#17c682;--mint-edge:#089962;
+  color:var(--sea-ink);text-align:center;scrollbar-width:thin}
+.home{padding-top:max(12px,2dvh);padding-bottom:20px;gap:clamp(16px,2.5dvh,26px)}
+.home-top{display:flex;align-items:center;flex-direction:column;gap:6px}
+.quiet{order:-1;align-self:flex-end;display:flex;align-items:center;gap:6px;border:2px solid white;border-radius:24px;
+  padding:0 14px;min-height:44px;background:#f7fefff0;color:#215475;box-shadow:0 3px 8px #07649b36;
+  font:1rem var(--font-display);margin-bottom:clamp(4px,1.6dvh,24px)}
+.quiet .ic,.status-toggle .ic{width:18px;height:18px}
+.home-top h1,.ring-name{font:clamp(2rem,10.7vw,3.45rem)/1.2 var(--font-display);color:white;letter-spacing:-.035em;
+  -webkit-text-stroke:.13em var(--sea-shadow);paint-order:stroke fill;
+  text-shadow:0 .09em var(--sea-shadow),0 .15em .18em #00598675}
+.home-top h1 span{color:#ffe572}
+.hello,.ring-sub{font:clamp(1.15rem,5.2vw,1.5rem)/1.35 var(--font-display);color:#073f62;overflow-wrap:anywhere}
+.friends{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:clamp(13px,2dvh,20px)}
+.friend-card{
+  --portrait:clamp(76px,min(24vw,11dvh),112px);--action:clamp(50px,14.5vw,62px);
+  width:100%;display:grid;grid-template-columns:var(--portrait) minmax(0,1fr) var(--action);align-items:center;
+  gap:clamp(10px,3.8vw,20px);padding:8px clamp(14px,4.6vw,24px) 8px 10px;text-align:left;
+  color:var(--sea-ink);background:linear-gradient(105deg,var(--tint),#fff 83%);border:3px solid white;
+  border-radius:calc(var(--portrait) * .36);box-shadow:0 5px 0 var(--edge),0 10px 18px #024e8942;
+  transition:transform .15s;touch-action:manipulation}
+.friend-card[data-friend="mari"]{--tint:#e8d9ff;--edge:#c5b6f9;--label:#73529d}
+.friend-card[data-friend="songi"]{--tint:#ffe7bd;--edge:#ffcd87;--label:#976021}
+.friend-card[data-friend="parang"]{--tint:#cbf7f6;--edge:#8ee2e2;--label:#187380}
+@media(hover:hover){.friend-card:hover{transform:translateY(-3px)}}
+.friend-card:active,.quiet:active,.round:active{transform:translateY(2px) scale(.98)}
+.thumb,.ring-portrait{display:block;position:relative;overflow:hidden;aspect-ratio:1;border-radius:50%;background:#bce9fc;
+  border:3px solid white;box-shadow:0 2px 7px #15375c35}
+.thumb svg,.ring-portrait svg,.stage svg,.avatar{width:100%;height:100%;display:block}
+.avatar{position:absolute;inset:0}
+.who{display:flex;flex-direction:column;gap:3px;font-family:var(--font-display);line-height:1.2}
+.who .name{font-size:clamp(1.6rem,7.3vw,2rem)}
+.who .kind{font-size:1.08rem;color:var(--label)}
+.go,.round{display:grid;place-items:center;border-radius:50%;color:white;border:0;
+  background:linear-gradient(#36d89a,var(--mint));box-shadow:0 4px 0 var(--mint-edge),0 6px 10px #07845c32,inset 0 2px 1px #ffffff54}
+.go{width:var(--action);height:var(--action);margin-bottom:4px}
+.go svg.ic{width:50%;height:50%}
+.grown{background:#f4fcfff0;border:1px solid #fff;border-radius:22px;box-shadow:0 4px 14px #07457426;
+  text-align:left;font-size:.9rem;color:#355975;padding:11px 16px}
+.grown summary{list-style:none;display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px;cursor:pointer}
+.grown summary::-webkit-details-marker{display:none}
+.grown strong,.status-toggle{font:1rem var(--font-display);color:var(--sea-ink)}
+.grown .ver{color:#4f6b83}
+.status-toggle{display:flex;align-items:center;gap:3px;color:#12658b;font-size:.94rem}
+.grown[open] .status-toggle .ic{transform:rotate(180deg)}
+.guardian-note,.notice{grid-column:1/-1;text-wrap:balance}
+.notice{margin-top:4px;padding-top:8px;border-top:1px solid #bddce9;color:#185679;overflow-wrap:anywhere}
+.status{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:1px solid #bddce9;display:grid;gap:10px}
+.status li{display:grid;grid-template-columns:4.3em minmax(0,1fr);gap:8px;overflow-wrap:anywhere}
+.status .k{font-family:var(--font-display)}
+@media(max-height:740px){
+  .home{padding-block:10px;gap:16px}
+  .quiet{margin-bottom:0}
+  .friend-card{padding-block:7px}
+  .grown{padding:10px 14px}
+}
+@media(max-height:620px){
+  .home{gap:12px}
+  .home-top{gap:1px}
+  .home-top h1{font-size:2rem}
+  .friend-card{--portrait:66px;--action:46px;padding-block:5px}
+  .who .name{font-size:1.45rem}
+  .who .kind{font-size:1rem}
+  .grown{font-size:.85rem;padding-block:8px}
+  .notice{padding-top:4px;margin:0}
+}
+@media(max-height:490px) and (min-width:560px){
+  .app:has(.home:not([hidden])){max-width:710px}
+  .home-top{display:grid;grid-template-columns:1fr auto 1fr}
+  .home-top h1{grid-column:2}
+  .quiet{order:0;justify-self:end}
+  .hello{grid-column:1/-1;font-size:1.1rem}
+  .friends{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .friend-card{grid-template-columns:1fr;justify-items:center;gap:5px;padding:8px;text-align:center;position:relative}
+  .thumb{width:clamp(60px,20dvh,84px)}
+  .go{position:absolute;top:12dvh;left:calc(50% + 14px);width:36px;height:36px;border:2px solid white}
+}
 
 /* ---------- settings ---------- */
 .settings h2,.end h2{font-size:1.6rem}
@@ -72,8 +144,9 @@ svg.ic.solid{fill:currentColor;stroke:none}
 .bubble-try{position:relative;height:136px;border-radius:16px;overflow:hidden;background:var(--v-bg);display:flex;padding:10px}
 .bubble-try>span{position:absolute;inset:0}
 .bubble-try svg{width:100%;height:100%;display:block}
+.bubble-try .avatar{object-fit:cover;object-position:50% 75%}
 .bubble-try .cap-friend{position:relative;align-self:flex-end}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .picks{display:flex;flex-wrap:wrap;gap:8px}
 .pick{background:var(--surface);border:2px solid var(--line);border-radius:999px;padding:8px 14px}
 .pick[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
@@ -81,17 +154,24 @@ svg.ic.solid{fill:currentColor;stroke:none}
 .secondary{background:var(--surface);border:2px solid var(--line);border-radius:999px;padding:12px 22px;font-family:var(--font-display);font-size:1.1rem}
 
 /* ---------- ringing ---------- */
-.ring{background:var(--v-bg);color:var(--v-ink);align-items:center;justify-content:center;text-align:center;gap:10px}
-.ring-portrait{width:min(62vw,240px);aspect-ratio:1;max-width:100%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 8px var(--v-glass);animation:ringpulse 1.6s ease-out infinite;margin-bottom:14px}
-.ring-name{font-family:var(--font-display);font-size:2.2rem;line-height:1.15}
-.ring-sub{color:var(--v-soft);font-size:1.1rem}
-.ring-actions{display:flex;gap:64px;margin-top:38px}
-.ring-actions div{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--v-soft);font-size:.95rem}
-.round{width:76px;height:76px;border-radius:50%;border:0;display:grid;place-items:center;color:var(--on-strong)}
+.ring{align-items:center;gap:6px}
+.ring-sub{margin-top:auto}
+.ring-name{font-size:clamp(2.2rem,7dvh,3.4rem)}
+.ring-portrait{flex:none;width:min(62vw,32dvh,260px);border-width:5px;box-shadow:0 0 0 10px #ffffff42;
+  animation:ringpulse 1.8s ease-out infinite;margin:clamp(30px,6dvh,60px) 0}
+.ring-actions{display:flex;gap:clamp(50px,19vw,100px);margin-bottom:auto}
+.ring-actions div{display:grid;justify-items:center;gap:11px;font:1.25rem var(--font-display);color:white;
+  text-shadow:0 1px 4px #045077,0 2px 6px #045077}
+.round{width:76px;height:76px;border:3px solid white}
 .round svg.ic{width:34px;height:34px}
-.round.yes{background:var(--call);animation:wiggle 1s ease-in-out infinite}
-.round.no{background:var(--hang)}
+.round.yes svg{animation:wiggle 1s ease-in-out infinite}
+.round.no{background:linear-gradient(#ff7979,#f14755);box-shadow:0 4px #c93346,0 6px 10px #3f28414d}
 .round.no svg{transform:rotate(135deg)}
+@media(max-height:490px){
+  .ring{gap:2px;padding-block:8px}
+  .ring-portrait{margin-block:16px;width:30dvh}
+  .round{width:54px;height:54px}
+}
 
 /* ---------- call ---------- */
 .call{position:relative;padding:0;gap:0;overflow:hidden;background:var(--v-bg);color:var(--v-ink)}
@@ -211,7 +291,7 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 @keyframes hear{to{transform:scale(1.08)}}
 @media (prefers-reduced-motion: reduce){
   .friend .bob,.friend .sway,.friend .wave,.friend .bubble,.friend .snow,.friend .swim,.friend .fx,.friend .twinkle,.friend .drift,.friend .hi,
-  .ring-portrait,.round.yes,.call .mic{animation:none!important}
+  .ring-portrait,.round.yes svg,.call .mic{animation:none!important}
 }
 </style>
 
@@ -219,18 +299,25 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 
   <section class="screen home" id="scrHome">
     <header class="home-top">
-      <h1>도란도란 전화</h1>
-      <button class="quiet" id="btnSettings" type="button">보호자 설정</button>
+      <h1>도란도란 <span>전화</span></h1>
+      <button class="quiet" id="btnSettings" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.8 2.7 2 .9 2.6-1.2 2.1 3.6-2 2v3.8l2 2.2-2.1 3.6-2.6-1.2-2 .9L14 22h-4l-.8-2.7-2-.9-2.6 1.2L2.5 16l2-2.2V10l-2-2 2.1-3.6 2.6 1.2 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>
+        보호자 설정
+      </button>
+      <p class="hello" id="helloLine">누구랑 통화할까?</p>
     </header>
-    <p class="hello" id="helloLine">누구랑 통화할까?</p>
     <ul class="friends" id="friendList"></ul>
-    <div class="grown">
-      <strong>보호자께</strong>
-      <p>친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</p>
+    <details class="grown">
+      <summary>
+        <strong>보호자께</strong>
+        <span class="status-toggle">통화 상태 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+        <span class="guardian-note">친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</span>
+        <span class="notice" id="noticeLine" role="status" hidden></span>
+      </summary>
       <ul class="status" id="statusList">
         <li><span class="k">확인 중</span><span>이 화면에서 쓸 수 있는 기능을 살펴보고 있어요.</span></li>
       </ul>
-    </div>
+    </details>
   </section>
 
   <section class="screen settings" id="scrSettings" hidden>
@@ -271,9 +358,9 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
   </section>
 
   <section class="screen ring" id="scrRing" hidden>
-    <div class="ring-portrait" id="ringPortrait"></div>
-    <p class="ring-name" id="ringName"></p>
     <p class="ring-sub">영상통화가 왔어요</p>
+    <p class="ring-name" id="ringName"></p>
+    <div class="ring-portrait" id="ringPortrait"></div>
     <div class="ring-actions">
       <div><button class="round no" id="btnDecline" type="button" aria-label="거절"><svg class="ic solid" viewBox="0 0 24 24"><use href="#i-phone"/></svg></button>거절</div>
       <div><button class="round yes" id="btnAccept" type="button" aria-label="전화 받기"><svg class="ic solid" viewBox="0 0 24 24"><use href="#i-phone"/></svg></button>받기</div>
@@ -332,6 +419,7 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 </div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="1.5" y="5" width="14" height="14" rx="3"/><path d="M17 10l4-3q1.5-1.1 1.5.8v8.4q0 1.9-1.5.8l-4-3z"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.15.4 2.35.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
 </svg>
@@ -668,6 +756,29 @@ const FRIENDS = [
     build: buildParang, cfg: CFG_PARANG },
 ];
 
+function initHome() {
+  const grown = document.querySelector(".grown");
+  grown.addEventListener("toggle", () => {
+    if (grown.open) grown.scrollIntoView({ block: "nearest" });
+  });
+  const ul = $("friendList");
+  for (const f of FRIENDS) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.className = "friend-card"; b.dataset.friend = f.id; b.setAttribute("aria-label", `${f.kind} ${f.name}에게 전화하기`);
+    b.setAttribute("aria-description", f.intro);
+    const th = document.createElement("span"); th.className = "thumb"; th.innerHTML = f.build("t" + f.id, f.thumb);
+    const who = document.createElement("span"); who.className = "who";
+    const nm = document.createElement("span"); nm.className = "name"; nm.textContent = f.name;
+    const kd = document.createElement("span"); kd.className = "kind"; kd.textContent = f.kind;
+    who.append(nm, kd);
+    const go = document.createElement("span"); go.className = "go";
+    go.innerHTML = '<svg class="ic solid" viewBox="0 0 24 24"><use href="#i-video"/></svg>';
+    b.append(th, who, go); li.append(b); ul.append(li);
+    new Face(th.firstElementChild, f.cfg);
+    b.addEventListener("click", () => openRing(f));
+  }
+}
+
 /* ================= face engine ================= */
 const FACES = ["happy", "laugh", "surprised", "curious", "proud", "sad", "love", "sleepy"];
 const EMO = {
@@ -684,6 +795,18 @@ const EMO = {
   listening: { s: 0.55, o: 0.04, w: 0.5, es: 1.06, bdy: -3, tilt: -3 },
 };
 const LERP = ["s", "o", "w", "cheek", "px", "py", "es", "sy", "bdy", "bin", "bl", "tilt"];
+
+const MARI_ASSETS = "../assets/mari/";
+function loadMariAvatar(svg) {
+  const holder = svg.parentElement, avatar = new Image();
+  avatar.alt = "";
+  avatar.className = "avatar";
+  avatar.onload = () => {
+    // The ringing screen can already belong to another friend when the download finishes.
+    if (svg.parentElement === holder) holder.append(avatar);
+  };
+  avatar.src = MARI_ASSETS + "avatar.webp";
+}
 
 // Positions in the original 1024 × 1536 portrait. The same transform crops all layers together.
 const MARI_LAYERS = [
@@ -719,7 +842,7 @@ function loadMariPortrait(face) {
     image.onerror = () => group.remove();
     layers[name] = image;
     group.append(image);
-    image.setAttribute("href", `assets/mari/${name}.webp`);
+    image.setAttribute("href", MARI_ASSETS + name + ".webp");
   }
 
   let eyes, mouth;
@@ -750,11 +873,14 @@ class Face {
     this.mo = 0; this.mw = 0.5; this.ms = 0.6; this.arcOn = null;
     this.blinkT = -1e9; this.nextBlink = performance.now() + 1500 + Math.random() * 2500;
     this.setEmotion("happy"); this.snap();
-    if (cfg === CFG_MARI && svg.parentElement.id === "ringPortrait") {
-      // Start fetching while Mari rings. Home, ringing and settings keep their small drawings.
-      for (const [name] of MARI_LAYERS) new Image().src = `assets/mari/${name}.webp`;
+    if (cfg === CFG_MARI) {
+      if (svg.parentElement.matches(".thumb, #ringPortrait, #bubblePic")) loadMariAvatar(svg);
+      if (svg.parentElement.id === "ringPortrait") {
+        // Fetch the larger call artwork only once Mari rings.
+        for (const [name] of MARI_LAYERS) new Image().src = MARI_ASSETS + name + ".webp";
+      }
+      if (svg.parentElement.id === "stage") loadMariPortrait(this);
     }
-    if (cfg === CFG_MARI && svg.parentElement.id === "stage") loadMariPortrait(this);
   }
   setEmotion(name) {
     if (!EMO[name]) name = "happy";
@@ -1335,21 +1461,7 @@ function openSettings() {
 }
 function init() {
   initBubbleLive();
-  const ul = $("friendList");
-  for (const f of FRIENDS) {
-    const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button"; b.className = "friend-card"; b.setAttribute("aria-label", `${f.kind} ${f.name}에게 전화하기`);
-    const th = document.createElement("span"); th.className = "thumb"; th.innerHTML = f.build("t" + f.id, f.thumb);
-    const who = document.createElement("span"); who.className = "who";
-    const nm = document.createElement("span"); nm.className = "name"; nm.textContent = f.name;
-    const kd = document.createElement("span"); kd.className = "kind"; kd.textContent = `${f.kind} · ${f.intro}`;
-    who.append(nm, kd);
-    const go = document.createElement("span"); go.className = "go";
-    go.innerHTML = '<svg class="ic solid" viewBox="0 0 24 24"><use href="#i-phone"/></svg>';
-    b.append(th, who, go); li.append(b); ul.append(li);
-    new Face(th.firstElementChild, f.cfg);
-    b.addEventListener("click", () => openRing(f));
-  }
+  initHome();
   for (let a = 3; a <= 9; a++) { const o = document.createElement("option"); o.value = String(a); o.textContent = `${a}살`; $("setAge").append(o); }
   for (const t of THEMES) {
     const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.dataset.id = t.id; b.textContent = t.label;

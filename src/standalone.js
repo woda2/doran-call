@@ -814,21 +814,7 @@ function openSettings() {
 }
 function init() {
   initBubbleLive();
-  const ul = $("friendList");
-  for (const f of FRIENDS) {
-    const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button"; b.className = "friend-card"; b.setAttribute("aria-label", `${f.kind} ${f.name}에게 전화하기`);
-    const th = document.createElement("span"); th.className = "thumb"; th.innerHTML = f.build("t" + f.id, f.thumb);
-    const who = document.createElement("span"); who.className = "who";
-    const nm = document.createElement("span"); nm.className = "name"; nm.textContent = f.name;
-    const kd = document.createElement("span"); kd.className = "kind"; kd.textContent = `${f.kind} · ${f.intro}`;
-    who.append(nm, kd);
-    const go = document.createElement("span"); go.className = "go";
-    go.innerHTML = '<svg class="ic solid" viewBox="0 0 24 24"><use href="#i-phone"/></svg>';
-    b.append(th, who, go); li.append(b); ul.append(li);
-    new Face(th.firstElementChild, f.cfg);
-    b.addEventListener("click", () => openRing(f));
-  }
+  initHome();
   for (let a = 3; a <= 9; a++) { const o = document.createElement("option"); o.value = String(a); o.textContent = `${a}살`; $("setAge").append(o); }
   for (const t of THEMES) {
     const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.dataset.id = t.id; b.textContent = t.label;
