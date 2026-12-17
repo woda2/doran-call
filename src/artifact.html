@@ -204,6 +204,8 @@ body:has(.ring[data-ringing="santa"]:not([hidden])){
 .invite{position:absolute;inset:21% 13% 49%;background:transparent;border:0;border-radius:45%;touch-action:manipulation}
 /* The hand reaches toward the left of the camera, just below the usual tap target. */
 .friend[data-visit="highfive"]~.invite{inset:29% 38% 35% 0;border-radius:12%}
+.friend[data-visit="playmates"]~.invite{inset:10% 0 35%;border-radius:0}
+.friend[data-visit="playmates"]~button:not(.invite){z-index:1}
 .stage>button:not(.invite){position:absolute;top:var(--play-top);right:var(--gutter);width:var(--play-size);aspect-ratio:1;
   border:2px solid white;border-radius:50%;box-shadow:0 3px 0 #067c97,0 5px 12px #042c5355;
   padding:0;touch-action:manipulation;transition:transform .15s}
@@ -361,6 +363,10 @@ body:has(.ring[data-ringing="santa"]:not([hidden])){
 .rx-snow{animation:rx-snow 3.5s linear both}
 .rx-flit{animation:rx-flit 2.45s ease-in-out infinite}
 .rx-wing{animation:rx-wing .24s ease-in-out infinite}
+.rx-pop{animation:rx-pop .61s ease-out both}
+.rx-glide{animation:rx-glide 2.86s ease-in-out both}
+@keyframes rx-pop{from{transform:scale(.05)}68%{transform:scale(1.12)}to{transform:scale(1)}}
+@keyframes rx-glide{0%{opacity:0;transform:translateY(56px)}24%,76%{opacity:1}100%{opacity:0;transform:translateY(-42px)}}
 @keyframes rx-fade{0%,100%{opacity:0}9%,82%{opacity:1}}
 @keyframes rx-sway{0%,100%{transform:rotate(-5deg)}50%{transform:translateY(-8px) rotate(6deg)}}
 @keyframes rx-twinkle{0%,100%{transform:scale(.5);opacity:.45}50%{transform:scale(1.1)}}
@@ -821,7 +827,7 @@ const FORMATIONS = [
 const MAGIC_ITEMS = { mari: "진주조개", songi: "눈사람", parang: "보물 상자", santa: "선물 상자" };
 const flockName = id => id === "santa" ? "펭귄" : id === "songi" ? "새" : "물고기";
 function playRules(id) {
-  return `아이가 마법을 보여 달라고 하면 네 손에 나타나는 ${MAGIC_ITEMS[id]} 이야기를 해. 함께 노래할 때는 마라카스를 흔들고, ${flockName(id)} 친구들이 다 같이 오면 여섯 마리야. 손님이 올 때마다 다른 놀이를 해. 아이가 직접 부탁한 놀이가 아니면 손님을 반기고 무슨 놀이인지 함께 살펴봐. 같은 인사말을 반복하지 마. 관련 있는 말만 짧게 해.`;
+  return `아이가 마법을 보여 달라고 하면 네 손에 나타나는 ${MAGIC_ITEMS[id]} 이야기를 해. 함께 노래할 때는 마라카스를 흔들어. ${flockName(id)} 친구를 부르면 올 때마다 색깔과 마릿수, 놀이가 달라져. 아이가 직접 고른 것만 말해. 나머지는 미리 짐작하지 말고 함께 살펴봐. 같은 인사말을 반복하지 마. 관련 있는 말만 짧게 해.`;
 }
 // Draw without replacement, even when another call starts on this page.
 // A specific game requested by the child always wins over the shuffled order.
@@ -833,15 +839,17 @@ const turtleActs = {
   pearl: ["짜잔!", "조개 속에 진주가 있어!"],
 };
 const playAgain = /^(또|한번만?더|다시|또한번|다른거|다른것)(보여|불러|해|만나|보고싶|놀자|요?$)/;
-function nextAct(key, requested) {
-  const options = key === "reef" ? Object.keys(turtleActs) : ["wave", "peek", "dance", "heart"];
+function drawNext(key, options, requested) {
   const deck = visits.get(key) || {};
   if (!deck.left?.length) deck.left = options;
-  const choice = requested || pick(deck.left.length > 1 ? deck.left.filter(x => x !== deck.last) : deck.left);
+  const choice = requested ?? pick(deck.left.length > 1 ? deck.left.filter(x => x !== deck.last) : deck.left);
   deck.last = choice;
   deck.left = deck.left.filter(x => x !== choice);
   visits.set(key, deck);
   return choice;
+}
+function nextAct(key, requested) {
+  return drawNext(key, key === "reef" ? Object.keys(turtleActs) : ["wave", "peek", "dance", "heart"], requested);
 }
 function requestedAct(key, line) {
   if (/까꿍|깍꿍|숨바꼭질|숨어/.test(line)) return "peek";
@@ -864,9 +872,80 @@ const GESTURES = {
   music: /춤|노래|마라카스|음악|악기|흔들어/,
   magic: /마법|선물|보물상자|짜잔/,
 };
-function choosePlay(id, line) {
+// Keep recognition separate from the draw. A caption can grow a syllable at a time.
+const COLORS = {
+  red: /빨[간강갛]|빨개|붉은|레드/,
+  blue: /파[란랗]|파래|파랑(?!이|아|야)|파랑이랑|푸른|블루/,
+  black: /검[은정]|까[만망맣]|새까|까매|깜장|흑색|블랙/,
+  yellow: /노[란랑랗]|황금|금빛|옐로/,
+};
+const PLAY_MOVES = {
+  orbit: /빙글|동그라미|뱅글|주변|주위|한바퀴|돌아|돌기|회전/,
+  crown: /머리위|머리꼭대기|왕관|정수리|위에서|위로|높이/,
+  peek: /[까깍]꿍|숨바꼭질|숨어|숨었/,
+  bounce: /뛰|점프|통통|콩콩|폴짝|팔짝|깡충|깡총|손바닥/,
+  heart: /하트|뽀뽀|사랑|쪽쪽/,
+  swim: /헤엄|수영|날아|날개|날기|달리|경주|시합|빠르|빠른|쌩쌩|슝/,
+};
+function companionRequest(id, line, last) {
+  const named = id === "songi" ? /새($|친구|들|가|야|보여|불러|떼|날|랑|빙글|까꿍|[한두세네]마리)|짹짹|참새|파랑새|아기새|[간란만은색]새/.test(line)
+    : id === "santa" ? /펭[귄긴]|팽귄/.test(line) : /물[고꼬괴][기끼]/.test(line);
+  const colors = Object.keys(COLORS).filter(key => COLORS[key].test(line));
+  const count = [/한마리|1마리|혼자/, /두마리|2마리|둘이/, /세마리|3마리|셋이/, /네마리|4마리|넷이/]
+    .findIndex(re => re.test(line)) + 1;
+  const move = Object.keys(PLAY_MOVES).find(key => PLAY_MOVES[key].test(line));
+  const follow = !named && last?.name === "playmates" &&
+    (count || (colors.length && /색|친구|보여|불러|이번|도$/.test(line)) || /^(이번엔|이제|다같이|같이)?(빙글|뱅글|헤엄|폴짝|점프|머리위)/.test(line));
+  if (!named && !follow && !(/친구들/.test(line) || (colors.length && /친구/.test(line)))) return;
+  if (/안아|꼬옥|포옹/.test(line) && !colors.length && !count) return { name: "hug" };
+  if (/여섯마리|6마리|떼|행진|모두|전부|다같이|무리/.test(line) && !colors.length && !count) {
+    const formation = FORMATIONS.slice(1).find(([, re]) => re.test(line))?.[0];
+    return { name: "flock", formation: /행진/.test(line) ? "parade" : formation };
+  }
+  const plural = /여러마리|친구들|물고기들|새들|펭[귄긴]들|함께|같이/.test(line);
+  if (follow && !colors.length && !count) return { name: "playmates", colors: last.cast, move };
+  return { name: "playmates", colors, count, plural, move };
+}
+
+// Independent decks let the same red friend play all six games. Each three
+// ordinary requests include a solo, a pair and a trio in a different order.
+const GROUPS = [
+  null, Object.keys(COLORS),
+  ["red,black","blue,yellow","red,blue","black,yellow","red,yellow","blue,black"],
+  ["red,blue,black","red,blue,yellow","red,black,yellow","blue,black,yellow"],
+  ["red,blue,black,yellow"],
+];
+function planPlaymates(id, request) {
+  const { colors, count = 0, plural } = request;
+  const size = Math.max(colors.length, count) || (plural
+    ? drawNext(id + "-many", [2,3,4]) : drawNext(id + "-size", [1,2,3]));
+  const cast = colors.length ? Array.from({length:size}, (_,i) => colors[i % colors.length])
+    : drawNext(id + "-cast-" + size, GROUPS[size]).split(",");
+  const move = drawNext(id + "-play", Object.keys(PLAY_MOVES), request.move);
+  const take = drawNext(id + "-" + move, [0,1,2,3]);
+  return { cast, move, take };
+}
+function companionReply(id, { move, cast, take }) {
+  const swimming = id === "mari" || id === "parang";
+  const options = {
+    orbit: ["내 주위를 빙글빙글!", "한 바퀴 돌자!", "빙그르르!", "어디로 갈까?"],
+    crown: ["내 머리 위야!", "높이높이, 슝!", "위를 봐!", "내 머리가 간질간질!"],
+    peek: ["어디 숨었지?", "까꿍! 여기야!", "살짝 빼꼼!", "찾았다! 까꿍!"],
+    bounce: ["같이 폴짝!", "통통, 또 통통!", "나랑 같이 뛰자!", "손 위로 폴짝!"],
+    heart: ["하트가 퐁!", "뽀뽀 쪽!", "사랑해, 친구야!", "하트 받아라!"],
+    swim: [swimming ? "살랑살랑 헤엄쳐!" : "살랑살랑!", "같이 가자!", "이쪽으로 슝!", "꼬리가 살랑살랑!"],
+  };
+  if (cast.length === 1 && take === 0) {
+    const color = { red:"빨간", blue:"파란", black:"까만", yellow:"노란" }[cast[0]];
+    return color + (id === "santa" ? " 모자야!" : " 친구가 왔어!");
+  }
+  return options[move][take];
+}
+function choosePlay(id, line, last) {
   const trip = TOURS[id].find(t => t.match.test(line));
   if (trip) return { name: "reef", tour: trip.key };
+  const companions = companionRequest(id, line, last);
+  if (companions) return companions;
   let formation;
   for (const [key, match] of FORMATIONS) if (match.test(line)) formation = key;
   if (formation) return { name: "flock", formation };
@@ -883,31 +962,43 @@ function playAlong(text, previous) {
   const line = compactLine(text);
   if (stopPlay.test(line)) {
     face.lastTrip = null;
+    face.lastPlay = null;
     face.cue = null;
     face.reaction = null;
     face.stopPlay = true;
     return;
   }
   const id = call.friend.id;
-  const cue = choosePlay(id, line);
-  if (previous === undefined && !cue.name && playAgain.test(line)) {
-    cue.name = "reef";
-    cue.tour = face.lastTrip?.tour || TOURS[id][0].key;
-  }
+  const prior = face.lastPlay;
+  let request = choosePlay(id, line, prior);
+  if (previous === undefined && !request.name && playAgain.test(line.replace(/^(마리야|송이야|파랑아|파랑이야|산타할아버지)/, "")))
+    request = prior?.request || { name: "reef", tour: face.lastTrip?.tour || TOURS[id][0].key };
   const time = performance.now();
-  // A streaming answer can arrive a syllable at a time. Trigger each cue just once.
-  const before = previous && face.playTurn === call.childTurns && choosePlay(id, previous);
-  if (cue.name && (!before || cue.name !== before.name || cue.tour !== before.tour || cue.formation !== before.formation)) {
-    // Late speech recognition can echo the same trip already announced in captions.
+  const cue = { ...request };
+  if (cue.name) {
+    // Never draw twice for partial captions or the late transcript of the same request.
+    // A child's explicit color, number or movement can still correct an early guess.
     const requested = cue.tour && requestedAct(cue.tour, line);
-    if (cue.tour && face.playTurn === call.childTurns && face.lastTrip?.tour === cue.tour &&
-        (!requested || requested === face.lastTrip.act)) return;
+    if (face.playTurn === call.childTurns && prior?.name === cue.name && prior.tour === cue.tour) {
+      const size = cue.colors && Math.max(cue.count || 0, cue.colors.length);
+      const correction = (requested && requested !== prior.act) ||
+        (cue.formation && cue.formation !== prior.formation) || (cue.move && cue.move !== prior.move) ||
+        (size && size !== prior.cast.length) || (cue.plural && prior.cast.length === 1 && !size) ||
+        cue.colors?.some(color => !prior.cast.includes(color));
+      if (previous !== undefined || !correction) {
+        if (previous === undefined) prior.request = request;
+        return;
+      }
+    }
     face.playTurn = call.childTurns;
     if (cue.tour) cue.act = nextAct(cue.tour, requested);
+    if (cue.name === "playmates") Object.assign(cue, planPlaymates(id, request));
+    if (cue.name === "flock") cue.formation = drawNext(id + "-flock", FORMATIONS.map(row => row[0]), cue.formation);
     face.lastTrip = cue.tour ? cue : null;
+    face.lastPlay = { ...cue, request };
     face.cue = { ...cue, time };
   }
-  if (cue.tour) return;
+  if (cue.tour || cue.name === "playmates") return;
   const expression = /윙크|찡긋/.test(line) ? "wink" : /웃어|웃자|깔깔|하하하/.test(line) ? "laugh"
     : /반짝|깜짝|눈이커/.test(line) ? "wow" : /잘자|코자|졸려/.test(line) ? "sleep" : "";
   if (expression && !previous) face.expression = { name: expression, until: time + (expression === "wink" ? 760 : 1600) };
@@ -932,8 +1023,9 @@ function revealCaption(i) {
   $("capSaid").textContent = capText.slice(0, i); $("capRest").textContent = capText.slice(i);
 }
 function callChips(id) {
-  return ["안녕!", ...TOURS[id].map(t => t.chip), ...(id === "mari" ? ["거북 할아버지 안녕!"] : []),
-    "또 보여 줘", "하이파이브", "손 흔들어 줘", "토닥토닥",
+  const guest = flockName(id);
+  return ["안녕!", guest + " 친구 보여 줘", "또 보여 줘", ...TOURS[id].map(t => t.chip), ...(id === "mari" ? ["거북 할아버지 안녕!"] : []),
+    "빨간 " + guest + (id === "santa" ? "이랑" : "랑") + " 까만 " + guest, "파란 " + guest + " 빙글빙글", "하이파이브", "손 흔들어 줘", "토닥토닥",
     id === "songi" ? "새 친구들 불러 줘" : id === "santa" ? "펭귄들 불러 줘" : "물고기 떼 보여 줘", "마법 보여 줘", "박수 짝짝", "윙크해 줘",
     "까꿍!", "안아 줘", "사랑해", "무지개 보여 줘", "노래 불러 줘", "오늘 뭐 했어?", "이야기 들려줘",
     "수수께끼 내 줘", "나 칭찬해 줘", "나 속상해", "잘 자!"];
@@ -944,6 +1036,9 @@ function playReply() {
   const line = compactLine(last.text).replace(/^(마리야|송이야|파랑아|파랑이야|산타할아버지)/, "");
   if (stopPlay.test(line)) return;
   const reply = say => ({ face: "happy", say, promise: "" });
+  const play = call.face.lastPlay;
+  if (play?.name === "playmates" && call.face.playTurn === call.childTurns)
+    return reply(companionReply(call.friend.id, play));
   const trip = call.face.lastTrip;
   if (trip && call.face.playTurn === call.childTurns && $("stage").querySelector(".reef-button")) {
     const info = TOURS[call.friend.id].find(t => t.key === trip.tour);
@@ -957,7 +1052,7 @@ function playReply() {
   if (line.length > 16) return;
   if (/윙크/.test(line)) return reply("한쪽 눈을 찡긋!");
   if (/웃어|웃자/.test(line)) return reply("히히, 웃어 볼까?");
-  const cue = choosePlay(call.friend.id, line);
+  const cue = play && call.face.playTurn === call.childTurns ? play : choosePlay(call.friend.id, line);
   if (cue.name === "flock") return reply("친구들아, 모여라!");
   if (cue.name === "magic") return reply(call.friend.id === "santa" ? "짜잔, 선물 상자야!" : "짠! " + MAGIC_ITEMS[call.friend.id] + " 선물이야!");
   if (cue.name === "clap") return reply("짝짝짝! 신난다!");
@@ -974,6 +1069,7 @@ function addReactions(svg, id) {
   let layer, until;
   const duration = 3400;
   function draw(name) {
+    const take = drawNext("effect-" + name, [0,1,2,3]);
     let defs = "", art = "", serial = 0;
     const key = () => `rx-${id}-${serial++}`;
     function paint(colors, linear = false) {
@@ -990,8 +1086,13 @@ function addReactions(svg, id) {
     }
     // Animate around a local origin so the scale of each drawing is independent of its path.
     function place(x, y, body, size = 1, angle = 0, motion = "sway", delay = 0) {
-      return `<g transform="translate(${x} ${y})"><g class="rx-${motion}" style="animation-delay:${delay}s">
-        <g transform="rotate(${angle}) scale(${size})">${body}</g></g></g>`;
+      // Stagger only the outer props. Pieces of a single toy stay together.
+      const lane = y > 194 && (x < 135 || x > 265);
+      const entrance = !lane || !take ? "" : take === 2 ? 'class="rx-glide"'
+        : `class="rx-pop" style="animation-delay:${(take === 1 ? y-194 : 390-y)*.003}s"`;
+      const prop = `<g class="rx-${motion}" style="animation-delay:${delay}s">
+        <g transform="rotate(${angle}) scale(${size})">${body}</g></g>`;
+      return `<g transform="translate(${x} ${y})">${entrance ? `<g ${entrance}>${prop}</g>` : prop}</g>`;
     }
     const sky = body => `<g class="rx-sky">${body}</g>`;
     const shine = '<path d="M0-9Q1-1 6 0Q1 1 0 9Q-1 1-6 0Q-1-1 0-9" fill="#fffde4"/>';
@@ -1212,6 +1313,7 @@ function addReactions(svg, id) {
         + place(right,235,star,.93,-9,"sway",-.3) + place(left,292,star,.71,9,"sway",-.68)
         + twinkles([[left+5,235,1],[left-6,315,.62],[right+1,297,1],[right-14,259,.5]]);
     }
+    if (take === 1 || take === 2) art = `<g transform="translate(400 0) scale(-1 1)">${art}</g>`;
     // During a tour, leave the small camera window at (118,184) unobstructed.
     return art && `<defs>${defs}<clipPath id="rx-window">
       <path clip-rule="evenodd" d="M0 56h400v600H0Z M82 184a36 36 0 1 0 72 0a36 36 0 1 0-72 0"/>
@@ -2214,55 +2316,272 @@ function addFlock(svg, id, face) {
   return draw;
 }
 
-// All three games share four matching drawings: a little wave, a palm up
-// close to the camera and the up/down stroke of a gentle pat.
-const HAND_GAMES = ["highfive", "wave", "pat"];
-function handGame(name, t, quiet, second, face, show, contact) {
-  if (quiet) return show(name === "wave" ? 0 : name === "pat" ? 3 : 1);
-  const edge = Math.min(t, 4.4 - t);
-  if (edge < .19) return show("hello");
-  if (name === "highfive") {
-    // Hold long enough for a child to touch the screen. A second take
-    // does two quick high fives, then waits with the hand still up.
-    if (contact || (t > .81 && t < 1.12)) face.look = "wink";
-    if (edge < .55) return show(0);
-    if (second && t > 1.27 && t < 1.71 && !contact) return show(0);
-    return show(1);
+// The portrait and all the playmates share one clock. Routes stay above the
+// eyes, beside the cheeks or below the chin, even on narrow phones.
+const PLAY_SECONDS = 6.2;
+function playmatePose(plan, t, i) {
+  const { cast, take, move } = plan, n = cast.length;
+  const side = take % 2 ? -1 : 1, alt = take >= 2;
+  const rank = i - (n-1)/2, end = PLAY_SECONDS - t;
+  const wave = Math.sin(4.6*t - i*1.2), beat = Math.sin(3.2*t + i*1.8);
+  const join = ease((t - i*.11)/1.14), leave = ease((end - (n-1-i)*.1)/1.11);
+  const gather = join * leave;
+  const width = [0,0,92,85,68][n];
+  let x, y, dir = side, angle = wave * 6, size = [0,1.38,1.18,1,.84][n];
+  let laugh = false, love = false;
+  if (move === "orbit") {
+    // Bank past the temples, dip close to the camera, then turn above the crown.
+    const a = Math.PI * ((alt ? 3.4 : 2.6) * t / PLAY_SECONDS + i*(alt ? .31 : 2/n) - .5);
+    const depth = Math.sin(a);
+    x = 200 + side*(122 + 85*(1-gather))*Math.cos(a);
+    y = 285 + 136*depth;
+    size = (.91 + .16*depth + (n === 1 ? .13 : 0))*ease(Math.min(t,end)/.6);
+    dir = depth < 0 ? side : -side;
+    angle = side*31*Math.cos(a);
+    laugh = depth > .89;
+  } else if (move === "crown") {
+    // Arrive in a line from both sides, then take turns hopping over the crown.
+    const lane = rank < 0 ? -side : side;
+    const high = ease(t/1.32)*ease(end/1.32);
+    const hop = 1 - Math.pow(2*((t / (alt ? .76 : 1.15) + i*.25) % 1)-1, 2);
+    const sway = (n === 1 ? 70 : 10)*Math.sin((t-1.9)*2.55);
+    x = 200 + side*(rank*width*.94 + sway*high) + lane*235*(1-high);
+    y = 174 - 35*hop + 54*(1-high)*(1-high);
+    size = Math.min(size, n === 4 ? .82 : .98);
+    dir = n === 1 && high === 1 ? Math.sign(Math.cos((t-1.9)*2.55))*side : t < 4.89 ? -lane : lane;
+    angle += 18*lane*(leave-join);
+    laugh = hop < .18;
+  } else if (move === "heart" || move === "peek") {
+    const lane = i%2 ? -side : side, low = i >= 2;
+    const hide = move === "peek" ? Math.sin(Math.PI*ease((t-1.42-i*.14)/(alt ? 1.19 : 1.62))) : 0;
+    const kiss = move === "heart" ? ease((t-1.3-i*.2)/.72)*ease((end-1.26)/.89) : 0;
+    const bob = alt ? beat : wave;
+    const duck = alt && move === "peek";
+    const retreat = duck ? (low ? -14 : 30)*Math.sin(Math.PI*hide) : 117*hide;
+    x = 200 - lane*(252 - (low ? 189 : 142)*gather + retreat - 10*kiss + bob*4);
+    y = (low ? 418 : 330) + bob*9 + (duck ? 236 : 31)*hide - 8*kiss;
+    dir = lane;
+    size = Math.min(size, low ? .98 : 1.09);
+    angle += lane*(16*hide - 11*kiss);
+    love = kiss > .75;
+    laugh = love ? Math.abs(beat) < .61 : t > 3.32 && t < 3.76;
+  } else if (move === "bounce") {
+    // A short hop with gravity, landing on the same beat the hands rise.
+    const phase = (t-.9)/(alt ? .88 : 1.16) + (alt ? i*.21 : 0);
+    const a = phase - Math.floor(phase), high = 4*a*(1-a);
+    const swing = (n === 1 ? 88 : 16)*Math.cos(Math.PI*(t-.9)/(alt ? .88 : 1.16));
+    x = 200 + side*(rank*width + swing + 365*(ease(t/1.07)-ease(end/1.07)));
+    y = 479 - (n === 1 ? 92 : 98)*high;
+    dir = n === 1 ? (Math.sin(Math.PI*phase) > 0 ? -side : side) : rank > 0 ? -side : side;
+    angle = side*14*(a*2-1);
+    laugh = high < .43;
+  } else {
+    // Cross the palms in a loose ribbon, with a faster second route.
+    const track = (alt ? 120 : 72) * (ease((t-1.16)/3.86)-.5);
+    x = 200 + side*(rank*width + track + 321*(ease(t/1.27)-ease(end/1.27)));
+    y = 411 + (alt ? 27*beat : 18*wave);
+    angle = side*(alt ? 14*Math.cos(3.2*t+i*1.8) : 9*Math.cos(4.6*t-i*1.2));
+    size *= 1 + .055*beat;
   }
-  if (name === "wave") {
-    const swing = second ? .46 : .33;
-    if (t > 1.32 && t < 1.9) face.look = second ? "laugh" : "wink";
-    return show((Math.floor((t - .19) / swing) % 2) ? "hello" : 0);
-  }
-  if (edge < .4) return show(0);
-  if (edge < .78) return show(2);
-  const stroke = (t - .78) % (second ? 1.04 : .77);
-  if (t > 1.5 && t < 2.1) face.look = "laugh";
-  show(stroke < .4 ? 3 : 2);
+  return { x, y, dir, angle, size, love, laugh };
 }
 
-// The first and last few poses are shared with the hugs. In between, use
-// four dedicated drawings for each gesture, keeping only one sheet visible.
-function performGesture(name, t, quiet, show, face) {
-  const edge = quiet ? 2 : Math.min(t, 4.4 - t);
+function addPlaymates(svg, id, face, show, actor) {
+  const file = id === "songi" ? "birds" : id === "santa" ? "penguins" : "fish";
+  const layer = svgPart(svg, "g", { class: "playmates", "pointer-events": "none", "aria-hidden": "true" });
+  const defs = svgPart(layer, "defs");
+  const sheet = svgPart(defs, "image", { id: "play-sheet", width: file === "fish" ? 576 : 384, height: 256 });
+  const clip = svgPart(defs, "clipPath", { id: "play-cell" });
+  svgPart(clip, "rect", { x: -48, y: -32, width: 96, height: 64 });
+  const wake = svgPart(layer, "g"), group = svgPart(layer, "g");
+  let plan, actors, loading = false;
+  function prepare() {
+    if (!loading) {
+      loading = true;
+      sheet.onload = () => { prepare.ready = true; };
+      sheet.onerror = () => { prepare.missing = true; };
+      sheet.setAttribute("href", picture("friends", file));
+    }
+    return prepare.ready;
+  }
+  function clear() {
+    actor.style.removeProperty("translate");
+    group.replaceChildren();
+    wake.replaceChildren();
+    delete svg.dataset.cast;
+    delete svg.dataset.move;
+    plan = actors = null;
+  }
+  function select(next) {
+    plan = next;
+    svg.dataset.cast = plan.cast.join(",");
+    svg.dataset.move = plan.move;
+    actors = plan.cast.map(color => {
+      const node = svgPart(group, "g", { class: "playmate", "clip-path": "url(#play-cell)" });
+      const frame = svgPart(node, "use", { href: "#play-sheet", y: -32 - 64*Object.keys(COLORS).indexOf(color) });
+      const sparks = Array.from({length:5}, (_, k) => {
+        const dot = svgPart(wake, "g", { stroke: "white", "stroke-width": 1.1 });
+        if (plan.move === "heart" && k%2) {
+          svgPart(dot, "path", { fill: "#ff5987", d: "M0 9C-18 -2 -8 -13 0 -6C8 -13 18 -2 0 9Z" });
+        } else if (file === "fish") {
+          svgPart(dot, "circle", { r: 5, fill: "#a2eeff55" });
+          svgPart(dot, "circle", { cx: -1.7, cy: -1.8, r: .8, fill: "#fff" });
+        } else svgPart(dot, "path", { fill: "#ffdf66", d: "M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8" });
+        return dot;
+      });
+      return { node, frame, sparks };
+    });
+  }
+  function draw(t, quiet, tapAge) {
+    const { move, take } = plan, edge = Math.min(t, PLAY_SECONDS - t);
+    const count = actors.length;
+    const tapped = !quiet && tapAge < .72;
+    let lead;
+    wake.style.display = quiet ? "none" : "";
+    actors.forEach(({node, frame, sparks}, i) => {
+      const pose = quiet ? { x: 200 + (i-(count-1)/2)*[0,0,94,82,65][count], y: 410,
+        dir: i < count/2 ? 1 : -1, angle: 0, size: 1.28 - count*.11 } : playmatePose(plan, t, i);
+      const { x, y, size, angle, dir, love, laugh } = pose;
+      if (!i) lead = pose;
+      // Keep a held pose while the eyes close, with independent fin/wing strokes.
+      const stroke = Math.floor(t*(file === "birds" ? 9 : 6.3) + 1.6*i) % 4;
+      const blink = (t + i*.49) % 2.31 < .145;
+      let tile = quiet ? 0 : blink || laugh || tapped ? 2 : [0,1,0,3][stroke];
+      if (!quiet && file === "fish") {
+        // Face the camera between the two profiles instead of flipping instantly.
+        const turns = dt => playmatePose(plan, t-dt, i).dir !== playmatePose(plan, t+dt, i).dir;
+        const look = Math.abs(t - 3.1 - i*.27);
+        if (tapped) tile = tapAge < .1 || tapAge > .58 ? 4 : 5;
+        else if (turns(.18)) tile = turns(.076) ? 5 : 4;
+        else if ((move === "swim" || move === "peek") && look < .48) tile = look < .33 ? 5 : 4;
+      }
+      frame.setAttribute("x", -48 - tile*96);
+      const roll = tile === 5 ? 0 : tile === 4 ? angle*.55 : angle;
+      node.setAttribute("transform", `translate(${x} ${y}) rotate(${roll}) scale(${dir*size} ${size})`);
+      if (quiet) return;
+      sparks.forEach((dot,k) => {
+        // Sample the path at emission so each bubble is left behind as the tail moves on.
+        const a = (t*1.35 + k*.2 + i*.12) % 1;
+        const prev = playmatePose(plan, Math.max(0,t-.63*a), i);
+        const radius = (k%2 ? 1 : .66)*Math.sin(Math.PI*a)*prev.size;
+        const heart = move === "heart" && k%2;
+        const dx = (heart ? -7 : -29)*prev.dir*prev.size + 11*Math.sin(k*4+a);
+        const dy = (k%3-1)*9 - a*(heart ? 69 : 38);
+        const burst = tapped && tapAge < .6;
+        const ray = 2*Math.PI*k/5;
+        const px = burst ? x + (32+48*tapAge)*Math.cos(ray) : prev.x + dx;
+        const py = burst ? y + (25+48*tapAge)*Math.sin(ray) : prev.y + dy;
+        dot.setAttribute("transform", `translate(${px} ${py}) scale(${burst ? 1.6*Math.sin(tapAge*5.23) : heart && !love ? 0 : radius})`);
+      });
+    });
+    if (quiet) return show("welcome");
+    if (edge < .32) return show(null);
+    if (lead.y < 184) face.look = "think";
+    else if (Math.abs(lead.x-200) > 32) face.look = lead.x < 200 ? "left" : "right";
+    if (lead.love || (lead.laugh && t > 1) || tapped) face.look = "laugh";
+    if (edge < .55) return show("hello");
+    if (edge < .78) return show("reach");
+    if (move === "bounce") {
+      const lift = (lead.y-420)*ease((edge-.78)/.4);
+      actor.style.translate = "0 " + (lift*.34).toFixed(2) + "px";
+      const palms = id === "mari" || id === "songi" ? "palms" : "reach";
+      show(lead.y < 417 ? "welcome" : palms);
+    }
+    else if (move === "crown" || move === "orbit") show(lead.y < 240 ? 0 : "welcome");
+    else if (move === "heart") show(lead.love ? "welcome" : "reach");
+    else if (move === "peek") show(t < 2.9 ? 0 : t < 3.5 ? "hello" : "welcome");
+    else show(t < 1.7 || t > 4.4 ? "welcome" : take % 2 ? "reach" : 0);
+  }
+  return { prepare, select, clear, draw };
+}
+
+// Hands share a sheet (small wave, palm up close, pat up, pat down).
+// Props each have their own sheet. Read one row across like beats in
+// a song. Repeating a pose holds it while a child watches or joins in.
+const HAND_GAMES = ["highfive", "wave", "pat"];
+const gestureBeats = {
+  wave: [
+    [0,"hello",0,"hello",0,"hello",0,"hello",0],
+    [0,1,1,0,"hello",0,"hello",0,1,1,0],
+    [0,"hello",0,"hello","reach","welcome","welcome","reach","hello",0,"hello",0],
+    [0,1,0,1,0,"hello","hello",0,"hello",0,"hello",0],
+  ],
+  pat: [
+    [0,2,3,2,3,2,3,2,3,2,0],
+    [0,2,3,3,3,2,2,3,3,3,2,0],
+    [0,2,3,2,3,3,2,0,0,2,3,2,3,3,2,0],
+    [0,2,3,3,3,2,3,2,3,2,3,3,2,0],
+  ],
+  music: [
+    [0,1,2,1,3,1,2,1,3,1,2,1,3,1,2,1,3,1,0],
+    [0,1,2,1,2,1,2,1,0,1,3,1,3,1,3,1,0],
+    [0,1,3,3,1,2,2,1,3,3,1,2,1,3,1,2,1,0],
+    [0,1,0,1,0,1,2,1,3,1,0,1,0,1,3,1,2,1,0],
+  ],
+  heart: [
+    [0,1,2,2,2,3,3,3,3,2,2,1,0],
+    [0,1,2,3,3,2,2,2,3,3,3,2,1,0],
+    [0,1,2,3,2,3,2,3,2,2,2,1,0],
+    [0,1,2,2,1,1,2,3,3,3,3,3,2,1,0],
+  ],
+  magic: [
+    [0,1,2,3,3,3,3,3,3,2,1,0],
+    [0,1,2,1,0,1,2,3,3,3,3,3,2,1,0],
+    [0,1,2,3,3,2,1,2,3,3,3,3,2,1,0],
+    [0,1,0,1,0,1,2,2,2,3,3,3,3,2,1,0],
+  ],
+};
+// Timed contacts make the spark land on the palm even after a slow frame.
+const highFives = [[.55], [.55,1.65], [.49,1.13,1.77], [1.14]];
+const claps = [
+  [.7,1.25,1.8,2.35,2.9,3.45], [.75,1.21,2.22,2.68,3.14],
+  [.72,1.6,2.48,2.95,3.42], [.7,1.16,1.62,2.65,3.6],
+];
+function performGesture(name, t, quiet, take, show, face, tapAge, glint) {
+  const hand = HAND_GAMES.includes(name);
+  if (quiet) {
+    if (name === "highfive") glint(Infinity);
+    return hand ? show(name === "wave" ? 0 : name === "pat" ? 3 : 1) : show(name, 3);
+  }
+  const edge = Math.min(t, 4.4 - t);
+  if (name === "highfive") {
+    const beats = highFives[take];
+    let age = Infinity, next = Infinity;
+    for (const at of beats) {
+      if (at > t) { next = at; break; }
+      age = (t - at)*1000;
+    }
+    const pullBack = edge < .48 || next - t < .29 || t < beats[0];
+    glint(Math.min(tapAge, pullBack ? Infinity : age));
+    if (tapAge < 580) return show(1);
+    if (edge < .19 || (take === 3 && t > .52 && t < .81)) return show("hello");
+    if (pullBack) return show(0);
+    if (next === Infinity && age < 560) face.look = take % 2 ? "laugh" : "wink";
+    return show(1);
+  }
   if (edge < .16) return show("hello");
-  if (edge < .27) return show("reach");
-  if (edge < .38) return show("welcome");
-  if (quiet) return show(name, 3);
+  if (!hand && edge < .27) return show("reach");
+  if (edge <= .38) return show(hand ? "hello" : "welcome");
   if (name === "clap") {
-    const beat = [0,1,2,3,3,2,1];
-    show(name, beat[Math.floor((t-.38)*13) % beat.length]);
-    if (t > 1.15 && t < 1.93) face.look = "laugh";
-  } else if (name === "music") {
-    const beat = [1,2,2,1,3,3];
-    show(name, edge < .58 ? 0 : beat[Math.floor(t*7.5) % beat.length]);
-    if (t > 1.14 && t < 1.85) face.look = "wink";
-  } else if (name === "heart") {
-    show(name, edge < .53 ? 0 : edge < .73 ? 1 : edge < 1.15 || edge > 1.89 ? 2 : 3);
-    if (edge > 1.94) face.look = "laugh";
-  } else {
-    show(name, edge < .71 ? 0 : edge < 1.08 ? 1 : edge < 1.38 ? 2 : 3);
-    if (edge > 1.12 && edge < 2.05) face.look = "wow";
+    let distance = Infinity;
+    for (const at of claps[take]) distance = Math.min(distance, Math.abs(t-at));
+    show(name, distance < .07 ? 3 : distance < .14 ? 2 : distance < .21 ? 1 : 0);
+    if (t > claps[take][2] && t < claps[take][2] + .55) face.look = "laugh";
+    return;
+  }
+  const beats = gestureBeats[name][take];
+  const beat = Math.min(beats.length - 1, Math.floor((t - .38) / 3.64 * beats.length));
+  const pose = beats[beat];
+  if (hand) show(pose);
+  else show(name, pose);
+  if (name === "magic" || name === "heart") {
+    const sinceReveal = beat - beats.indexOf(3);
+    if (sinceReveal >= 0 && sinceReveal < 3) face.look = name === "magic" ? "wow" : "laugh";
+  } else if (name === "music" && (take === 1 || take === 2)) {
+    if (t > .72 && t < 1.58) face.look = take === 1 ? "left" : "right";
+    if (t > 2.62 && t < 3.46) face.look = take === 1 ? "right" : "left";
+  } else if (t > 1.12 + take*.35 && t < 1.66 + take*.35) {
+    face.look = name === "pat" || take % 2 ? "laugh" : "wink";
   }
 }
 
@@ -2332,7 +2651,7 @@ function addVisits(id, face, actor, base) {
   invite.type = "button"; invite.className = "invite";
   const inviteLabel = PORTRAITS[id].guest + " 친구 부르기";
   invite.setAttribute("aria-label", inviteLabel);
-  const secondTake = new Set();
+  let gestureTake;
   let tapAt = -Infinity;
   // A tap on the outstretched palm gets an immediate wink and a burst
   // of light. Anchor the glints to the drawing, not the phone viewport.
@@ -2375,39 +2694,50 @@ function addVisits(id, face, actor, base) {
   }
 
   let scene = "", last = "", start = 0, direction = 1, caught, position, queued = false;
+  let guestTake;
   let reefEnd, paused = false;
   const toured = new Set();
   const react = addReactions(svg, id);
   const flock = addFlock(svg, id, face);
+  const playmates = addPlaymates(svg, id, face, show, actor);
   addMagicButton(stage, face);
   let next = performance.now() + 1600 + Math.random() * 1800;
   const tours = addTours(id, svg, actor.parentNode, trip => {
     face.cue = null;
     const now = performance.now();
-    if (scene !== "reef") begin("reef", now, trip);
+    if (scene !== "reef") {
+      face.lastPlay = null;
+      begin("reef", now, trip);
+    }
     else if (reduced.matches) finish(now);
     else reefEnd = Math.min(reefEnd, (now - start) / 1000 + .8);
   });
-  function begin(name, now, trip, formation, act) {
-    const stay = scene === "reef" && name === "reef";
-    if (HAND_GAMES.includes(name)) {
-      if (secondTake.has(name)) secondTake.delete(name);
-      else secondTake.add(name);
-    }
-    tapAt = -Infinity;
-    invite.setAttribute("aria-label", name === "highfive" ? "손바닥 톡, 하이파이브" : inviteLabel);
-    spark.setAttribute("visibility", "hidden");
+  function clearGroup() {
     if (scene === "flock") { flock(-1); delete svg.dataset.flock; }
+    if (scene === "playmates") playmates.clear();
+  }
+  function begin(name, now, trip, cue = {}) {
+    let { act, formation } = cue;
+    const stay = scene === "reef" && name === "reef";
+    if (GESTURES[name]) gestureTake = drawNext("gesture-" + id + "-" + name, [0,1,2,3]);
+    tapAt = -Infinity;
+    invite.setAttribute("aria-label", name === "highfive" ? "손바닥 톡, 하이파이브"
+      : name === "playmates" ? flockName(id) + " 친구랑 놀기" : inviteLabel);
+    spark.setAttribute("visibility", "hidden");
+    clearGroup();
     // A tap while the guest is greeting brings it directly into the friend's arms.
     caught = name === "hug" && scene === "hello" ? position : null;
     scene = name; start = now - (caught ? 450 : 0);
-    direction = name === "hug" || name === "hello" || Math.random() < .5 ? 1 : -1;
     svg.dataset.visit = name;
-    svg.toggleAttribute("data-gesture", !!GESTURES[name]);
+    svg.toggleAttribute("data-gesture", !!GESTURES[name] || name === "playmates");
     hearts.classList.remove("burst");
-    if (name === "flock" || GESTURES[name]) {
+    if (name === "playmates" || name === "flock" || GESTURES[name]) {
       guest.setAttribute("visibility", "hidden");
       show(null);
+      if (name === "playmates") {
+        prepare("hands");
+        playmates.select(cue);
+      }
       if (name === "flock") svg.dataset.flock = formation || pick(FORMATIONS)[0];
       return;
     }
@@ -2426,13 +2756,15 @@ function addVisits(id, face, actor, base) {
       tours.draw((now-start)/1000, reefEnd, reduced.matches);
       return;
     }
+    guestTake = drawNext(id + "-guest-" + name, [0,1,2,3]);
+    direction = name === "hug" || guestTake % 2 === 0 ? 1 : -1;
     hi.setAttribute("transform", `translate(${-direction * 12} 3) scale(.85)`);
     for (const pose of poses) pose.setAttribute("transform", `scale(${direction} 1)`);
   }
   function finish(now) {
     invite.setAttribute("aria-label", inviteLabel);
     spark.setAttribute("visibility", "hidden");
-    if (scene === "flock") { flock(-1); delete svg.dataset.flock; }
+    clearGroup();
     if (scene === "reef") {
       tours.select(null);
       invite.hidden = false;
@@ -2447,7 +2779,7 @@ function addVisits(id, face, actor, base) {
     if (queued) { queued = false; begin("hug", now); }
   }
   invite.onclick = () => {
-    if (scene === "highfive") {
+    if (scene === "highfive" || scene === "playmates") {
       tapAt = performance.now();
       face.expression = { name: "wink", until: tapAt + 460 };
     }
@@ -2458,7 +2790,7 @@ function addVisits(id, face, actor, base) {
   };
 
   function swim(x, y, angle, scale, wink, greet) {
-    position = [x, y, angle, scale];
+    position = [200 + direction*(x-200), y, direction*angle, scale];
     guest.setAttribute("visibility", "visible");
     guest.setAttribute("transform", `translate(${200 + direction*(x-200)} ${y}) rotate(${direction*angle}) scale(${scale})`);
     poses[0].style.display = wink ? "none" : "";
@@ -2528,8 +2860,11 @@ function addVisits(id, face, actor, base) {
     }
     // A request may arrive while the optional illustrations are downloading.
     const cue = face.cue;
+    if (cue?.name === "playmates" && (playmates.prepare.missing ||
+        (!playmates.prepare.ready && now - cue.time > 3500))) cue.name = "hello";
     const trip = cue?.tour && tours.find(cue.tour);
     const ready = cue && (cue.tour ? trip : cue.name === "flock" ? flock.ready
+      : cue.name === "playmates" ? playmates.prepare()
       : GESTURES[cue.name] ? prepare(cue.name) : !pending);
     if (cue && now - cue.time > 5000) face.cue = null;
     else if (ready) {
@@ -2538,12 +2873,10 @@ function addVisits(id, face, actor, base) {
         return false;
       }
       face.cue = null;
-      if (trip || HAND_GAMES.includes(cue.name) || cue.name !== scene || cue.formation !== svg.dataset.flock) {
-        queued = false;
-        if (scene === "reef" && !trip) finish(now);
-        show(null);
-        begin(cue.name, now, trip, cue.formation, cue.act);
-      }
+      queued = false;
+      if (scene === "reef" && !trip) finish(now);
+      show(null);
+      begin(cue.name, now, trip, cue);
     }
     const pose = speakAlong(now, mood, open, quiet);
     if (pending && !scene) return false;
@@ -2561,6 +2894,7 @@ function addVisits(id, face, actor, base) {
     }
     const t = (now-start)/1000;
     const duration = scene === "reef" ? reefEnd : quiet ? 1.9 : scene === "flock" ? 5.8
+      : scene === "playmates" ? PLAY_SECONDS
       : GESTURES[scene] ? 4.4 : scene === "hug" ? 5.2 : scene === "hello" ? 3.9 : 2.2;
     if (t >= duration) {
       finish(now);
@@ -2572,24 +2906,18 @@ function addVisits(id, face, actor, base) {
       if (!quiet && t > 3.5 && t < 4.13 && svg.dataset.act === "peek") face.look = "laugh";
       return false;
     }
+    if (scene === "playmates") {
+      playmates.draw(t, quiet, (now - tapAt)/1000);
+      return false;
+    }
     if (scene === "flock") {
       flock(t, svg.dataset.flock, quiet);
       if (!quiet && t > .83 && t < 1.6) face.look = "left";
       if (!quiet && t > 3.9 && t < 4.72) face.look = "right";
       return false;
     }
-    if (HAND_GAMES.includes(scene)) {
-      const age = now - tapAt;
-      const second = secondTake.has(scene);
-      if (scene === "highfive" && !quiet) {
-        const clap = second && t >= 1.71 ? 1.71 : .55;
-        glint(Math.min(age, t < clap ? Infinity : (t - clap)*1000));
-      }
-      handGame(scene, t, quiet, second, face, show, age < 480);
-      return false;
-    }
     if (GESTURES[scene]) {
-      performGesture(scene, t, quiet, show, face);
+      performGesture(scene, t, quiet, gestureTake, show, face, now - tapAt, glint);
       return false;
     }
     if (scene === "hug") {
@@ -2607,11 +2935,12 @@ function addVisits(id, face, actor, base) {
         if (!quiet && name === "hug") hearts.classList.add("burst");
       } else {
         const enter = t < duration / 2;
-        const [x, y, angle, size] = enter ? caught || [-75,410,0,.85] : [475,386,0,.86];
+        const [x, y, angle, size] = enter ? caught || [-75,guestTake % 2 ? 530 : 410,0,.85]
+          : [475,guestTake > 1 ? 496 : 386,0,.86];
         const [cx, cy, scale] = target;
         const p = ease(enter && caught ? (age-.45)/.56 : age/1.01);
         const arc = Math.sin(p*Math.PI);
-        swim(x+(cx-x)*p, y+(cy-y)*p + (enter ? 10 : -18)*arc,
+        swim(x+(cx-x)*p, y+(cy-y)*p + (enter ? 10 : -18)*arc*(guestTake > 1 ? 2 : 1),
           angle*(1-p) + (enter ? 8 : -12)*arc, size+(scale-size)*p, false, false);
       }
       return held && t > 1.2 && t < 2.25;
@@ -2620,14 +2949,20 @@ function addVisits(id, face, actor, base) {
       // A shy peek from the side, a second little hop, then back the same way.
       if (t > .49 && t < 1.47) face.look = direction > 0 ? "left" : "right";
       if (quiet) { swim(120, 396, 0, .84, true, false); return false; }
-      const hop = Math.sin(Math.PI * t / duration);
+      const hop = guestTake < 2 ? Math.sin(Math.PI*t/duration) : Math.abs(Math.sin(2*Math.PI*t/duration));
       swim(-10 + 119 * hop, 394 + 18 * Math.cos(4 * Math.PI * t / duration), -16 * hop, .84, hop > .96, false);
       return false;
     }
     const dash = scene === "dart";
     const x = dash ? -65 + 530*t/duration : -75 + 215*ease(t/.95) + 340*ease((t-2.72)/1.2);
-    const y = dash ? 188 - 48*Math.sin(t/duration*Math.PI) : 415 + Math.sin(t*4.6)*9;
+    const y = dash ? guestTake < 2 ? 188 - 48*Math.sin(t/duration*Math.PI) : 404 + 22*Math.cos(t*5)
+      : 415 + (guestTake < 2 ? 9*Math.sin(t*4.6) : 20*Math.sin(t*6));
     const greet = !dash && t > .82 && t < 2.65;
+    if (greet && !quiet) {
+      if (t < 1.52) face.look = direction > 0 ? "left" : "right";
+      if (t > 1.86 && t < 2.38) face.look = speaking || guestTake % 2 ? "wink" : "laugh";
+      show(guestTake < 2 ? "hello" : "welcome");
+    } else show(null);
     const wink = (greet && (Math.abs(t-1.32)<.22 || Math.abs(t-2.14)<.18)) ||
       (id === "songi" && !greet && Math.sin(t*19) > .6);
     if (quiet) swim(144, 414, 0, .88, false, true);
