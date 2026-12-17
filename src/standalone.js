@@ -262,7 +262,18 @@ function sayDevice(text, face) {
       u.lang = "ko-KR"; u.rate = 1; u.pitch = TONE[call.friend.id] || 1;
       const v = findVoice(voice.pick); if (v) u.voice = v;
       let started = false;
-      u.onstart = () => { started = true; voice.fail = 0; clearTimeout(timer); lip.start(); timer = setTimeout(finish, tl.total * 2 + 6000); };
+      u.onstart = () => {
+        if (done || voice.current !== finish) return;
+        started = true; voice.fail = 0; clearTimeout(timer); lip.start();
+        timer = setTimeout(finish, tl.total * 2 + 6000);
+      };
+      // Android voices that report word boundaries can correct the estimated
+      // syllable clock. Never let a cancelled utterance retime the next reply.
+      u.onboundary = ev => {
+        if (done || !started || voice.current !== finish || ev.name === "sentence") return;
+        const word = tl.segs[ev.charIndex];
+        if (word?.sound) lip.sync(word.t0);
+      };
       u.onend = finish;
       u.onerror = () => { if (!started && !done) { voice.fail++; renderStatus(); silent(); } else finish(); };
       voice.utter = u; // keep a reference so the browser does not drop its events
@@ -309,7 +320,8 @@ async function sayCloud(text, face, f) {
     const follow = () => {
       if (done) return;
       const d = el.duration;
-      if (d > 0 && isFinite(d)) lip.sync((el.currentTime / d) * tl.total);
+      // A final punctuation pause is not part of the recorded syllables.
+      if (d > 0 && isFinite(d)) lip.sync((el.currentTime / d) * tl.spoken);
       raf = requestAnimationFrame(follow);
     };
     el.onplaying = () => {
@@ -894,7 +906,7 @@ function init() {
     const dt = Math.min(64, now - last); last = now;
     if (call.face && call.state !== "off") {
       let ls = null;
-      if (rt.on) { ls = rtMouth(now); if (rt.speaking) rtReveal(now); }
+      if (rt.on) { ls = rtMouth(now); if (rt.speaking) rtReveal(); }
       else if (lip.tl) {
         if (lip.at != null) { ls = sampleTimeline(lip.tl, now - lip.at); revealCaption(ls.idx); }
         else ls = { o: 0, w: 0.5 };

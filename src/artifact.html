@@ -1539,9 +1539,9 @@ function loadPortrait(face, id) {
     if (prev) prev.style.display = "none";
     if (next) next.style.display = "";
   }
-  function draw(now, blink, open, width, dt) {
+  function draw(now, blink, open, width, dt, speaking) {
     const mood = svg.dataset.face;
-    const snuggling = visit(now, mood);
+    const snuggling = visit(now, mood, speaking, open);
     const age = now - face.emotionAt;
     const smile = snuggling || (["love", "proud"].includes(mood) && age < 540);
     const lookingUp = mood === "thinking" || now < face.thinkUntil || svg.dataset.visit === "dart"
@@ -1556,11 +1556,14 @@ function loadPortrait(face, id) {
       : gap < .36 ? layers["eyes-near"] || layers["eyes-closed"]
       : gap < .62 ? layers["eyes-half"] : gap < .87 ? layers["eyes-soft"]
       : layers["eyes-" + expression];
-    const lips = open < .08 ? layers["smile-" + expression] : open < .21 ? layers["mouth-part"]
-      : expression === "laugh" && open > .51 && layers["smile-laugh"] ? layers["smile-laugh"]
-      : width < .38 && layers["mouth-round"] ? layers["mouth-round"]
+    // Let the resting portrait close the mouth, even halfway through a laugh.
+    // A rounded vowel also passes through the smaller poses on its way in and out.
+    const lips = open < .09 ? (speaking || mood === "listening" ? null : layers["smile-" + expression])
+      : open < .21 && layers["mouth-part"] ? layers["mouth-part"]
+      : width < .39 && open > .29 && layers["mouth-round"] ? layers["mouth-round"]
       : open < .41 && layers["mouth-small"] ? layers["mouth-small"]
-      : open < .61 && layers["mouth-mid"] ? layers["mouth-mid"] : layers["mouth-open"];
+      : open < .64 && layers["mouth-mid"] ? layers["mouth-mid"]
+      : expression === "laugh" && layers["smile-laugh"] ? layers["smile-laugh"] : layers["mouth-open"];
     swap(eyes, lids); swap(mouth, lips);
     eyes = lids; mouth = lips;
   }
@@ -2044,12 +2047,11 @@ function addVisits(id, face, actor, base) {
       : name === "hug" ? 832 : 768;
     files[name] = svgPart(arms, "image", { x: 0, y: 704, width: 1024, height, opacity: 0 });
   }
-  let pending = 3, waveAt = Infinity;
+  let pending = 3;
   for (const [name, image] of Object.entries(files)) {
     const required = ["visitor", "wave", "hug"].includes(name);
     image.onload = () => {
       if (names.has(name)) drawings[name] = image;
-      if (name === "hello") waveAt = performance.now() + 180;
       if (required && --pending === 0 && svg.parentElement === stage) stage.append(invite);
     };
     image.onerror = () => {
@@ -2133,7 +2135,45 @@ function addVisits(id, face, actor, base) {
     poses[1].style.display = wink ? "" : "none";
     hi.style.display = greet ? "" : "none";
   }
-  return (now, mood) => {
+  // One small beat per phrase, never one bounce per syllable. Use the same
+  // arm poses on the way back so the friend settles into the listening pose.
+  let lastVowel = -Infinity, beatAt = -Infinity, lift = 0;
+  let gestureAt = -Infinity, waving = false, greeted = false;
+  const hands = frames.filter(([, pose, held]) => !held && pose !== "palms").map(([, pose]) => pose);
+  function speakAlong(now, mood, open, quiet) {
+    const rest = now - lastVowel;
+    if (open > .21) {
+      lastVowel = now;
+      if (rest > 235 && now - beatAt > 840 && !quiet && !scene) {
+        beatAt = now;
+        lift = mood === "curious" ? -7 : id === "songi" ? 10 : 7;
+        if (now - gestureAt > 3200 && !["sad","sleepy","thinking"].includes(mood)) {
+          gestureAt = now;
+          waving = !greeted;
+          greeted = true;
+        }
+      }
+    }
+    const age = now - beatAt;
+    if (quiet || scene) {
+      beatAt = gestureAt = -Infinity;
+      if (actor.style.translate) actor.style.removeProperty("translate");
+      return;
+    }
+    if (age < 570) {
+      const nod = ease(age / 185) - ease((age - 185) / 385);
+      actor.style.translate = "0 " + (lift * nod).toFixed(2) + "px";
+    } else if (actor.style.translate) actor.style.removeProperty("translate");
+    // Let an upcoming blink fall in the breath between sentences.
+    if (rest > 120 && rest < 230 && now - face.blinkT > 1500 && face.nextBlink - now < 1100) {
+      face.nextBlink = now;
+    }
+    const t = now - gestureAt;
+    if (waving) return (t < 200 || (t >= 380 && t < 590)) ? "hello" : null;
+    const edge = Math.min(t, 1080 - t);
+    if (edge >= 0) return hands[Math.min(hands.length - 1, Math.floor(edge / 115))];
+  }
+  return (now, mood, speaking, open) => {
     const quiet = reduced.matches;
     face.look = null;
     react(now, face.stopPlay ? "stop" : mood, face.reaction);
@@ -2144,6 +2184,8 @@ function addVisits(id, face, actor, base) {
       face.expression = null;
       face.cue = null;
       if (scene) { queued = false; finish(now); }
+      show(null);
+      speakAlong(now, mood, 0, true);
       return false;
     }
     // A request may arrive while the optional illustrations are downloading.
@@ -2162,8 +2204,9 @@ function addVisits(id, face, actor, base) {
         begin(cue.name, now, trip, cue.formation);
       }
     }
+    const pose = speakAlong(now, mood, open, quiet);
     if (pending && !scene) return false;
-    if (!scene && !paused && !face.cue && !svg.dataset.reaction && now > next && !quiet && !["thinking","sad","sleepy"].includes(mood)) {
+    if (!scene && (!last || !speaking) && !paused && !face.cue && !svg.dataset.reaction && now > next && !quiet && !["thinking","sad","sleepy"].includes(mood)) {
       // Take turns between near-camera play and outings. Don't repeat a tour automatically.
       const choices = ["hello","hug","dart","peek", ...(flock.ready ? ["flock"] : [])].filter(name => name !== last);
       const outing = tours.nextTrip();
@@ -2172,8 +2215,7 @@ function addVisits(id, face, actor, base) {
         : last === "reef" && toured.size === 2 && flock.ready ? "flock" : pick(choices), now);
     }
     if (!scene) {
-      const wave = now - waveAt;
-      show(!quiet && ((wave >= 0 && wave < 200) || (wave >= 380 && wave < 590)) ? "hello" : null);
+      show(pose);
       return false;
     }
     const t = (now-start)/1000;
@@ -2273,15 +2315,17 @@ class Face {
   }
   snap() { Object.assign(this.cur, this.tgt); this.mo = this.cur.o; this.mw = this.cur.w; this.ms = this.cur.s; this.apply(1); }
   tick(now, dt, ls) {
-    const k = 1 - Math.exp(-dt / 110), km = 1 - Math.exp(-dt / 42), c = this.cur, t = this.tgt;
+    const k = 1 - Math.exp(-dt / 110), c = this.cur, t = this.tgt;
     for (const key of LERP) c[key] += (t[key] - c[key]) * k;
     if (now > this.nextBlink) { this.blinkT = now; this.nextBlink = now + 1800 + Math.random() * 3200; }
     const bt = now - this.blinkT;
     const bk = this.drawPortrait ? Math.min(1, Math.max(0, 1 - bt / 86, (bt - 118) / 130))
       : bt < 150 ? 0.08 + 0.92 * (Math.abs(bt - 75) / 75) : 1;
     const mo = ls ? ls.o : c.o, mw = ls ? ls.w : c.w, ms = ls ? c.s * 0.55 : c.s;
+    // The lips have to meet even for a short ㅁ or ㅂ between vowels.
+    const km = 1 - Math.exp(-dt / (mo < this.mo ? 19 : 31));
     this.mo += (mo - this.mo) * km; this.mw += (mw - this.mw) * km; this.ms += (ms - this.ms) * k;
-    if (this.drawPortrait) this.drawPortrait(now, bk * c.sy, ls ? this.mo : 0, this.mw, dt);
+    if (this.drawPortrait) this.drawPortrait(now, bk * c.sy, ls ? this.mo : 0, this.mw, dt, !!ls);
     else this.apply(bk);
   }
   apply(bk) {
@@ -2333,7 +2377,7 @@ class Face {
 const VIS = [[.95,.75],[.6,.9],[.95,.75],[.6,.9],[.75,.6],[.6,.9],[.75,.6],[.6,.9],[.6,.3],[.9,.6],[.6,.8],[.55,.7],[.6,.3],[.4,.2],[.7,.5],[.6,.8],[.4,.4],[.4,.2],[.25,1],[.3,.9],[.25,1]];
 const SYL = 200;
 function buildTimeline(text) {
-  const segs = []; let t = 0;
+  const segs = []; let t = 0, spoken = 0;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i], code = ch.charCodeAt(0) - 0xAC00;
     let dur = 0, o = 0, w = 0.5, c0 = false, c1 = false, sound = false;
@@ -2341,7 +2385,7 @@ function buildTimeline(text) {
       const cho = Math.floor(code / 588), jung = Math.floor((code % 588) / 28), jong = code % 28;
       o = VIS[jung][0]; w = VIS[jung][1];
       c0 = cho === 6 || cho === 7 || cho === 8 || cho === 17;
-      c1 = jong === 16 || jong === 17 || jong === 26;
+      c1 = jong === 10 || jong === 16 || jong === 17 || jong === 18 || jong === 26;
       dur = SYL + (jong ? 25 : 0); sound = true;
     } else if (/[a-zA-Z0-9]/.test(ch)) { dur = 90; o = 0.5; sound = true; }
     else if (ch === " ") dur = 45;
@@ -2349,18 +2393,26 @@ function buildTimeline(text) {
     else if (/[.!?。…]/.test(ch)) dur = 430;
     segs.push({ i, t0: t, t1: t + dur, o, w, c0, c1, sound });
     t += dur;
+    if (sound) spoken = t;
   }
-  return { segs, total: t, text, k: 0 };
+  return { segs, total: t, spoken, text, k: 0 };
 }
 function sampleTimeline(tl, t) {
-  if (t >= tl.total || !tl.segs.length) return { o: 0.25 + 0.35 * Math.abs(Math.sin((t / 360) * Math.PI * 2)), w: 0.5, idx: tl.text.length };
+  if (t < 0) return { o: 0, w: .5, idx: 0 };
+  if (t >= tl.total || !tl.segs.length) return { o: 0, w: .5, idx: tl.text.length };
   let k = tl.k; if (tl.segs[k].t0 > t) k = 0;
   while (k < tl.segs.length - 1 && tl.segs[k].t1 <= t) k++;
   tl.k = k; const s = tl.segs[k];
   if (!s.sound || s.t1 <= s.t0) return { o: 0, w: 0.5, idx: s.i };
-  const p = (t - s.t0) / (s.t1 - s.t0), lo0 = s.c0 ? 0 : 0.35, lo1 = s.c1 ? 0 : 0.35;
-  const env = p < 0.3 ? lo0 + (1 - lo0) * (p / 0.3) : p < 0.65 ? 1 : 1 - (1 - lo1) * ((p - 0.65) / 0.35);
-  return { o: s.o * env, w: s.w, idx: s.i + 1 };
+  // Close for bilabials and pauses. Connected vowels keep a small opening.
+  const p = (t - s.t0) / (s.t1 - s.t0);
+  const attack = ease((p - (s.c0 ? .18 : .04)) / .28);
+  const release = ease(((s.c1 ? .79 : .96) - p) / .32);
+  const joined = p < .5 ? !s.c0 && tl.segs[k-1]?.sound && !tl.segs[k-1].c1
+    : !s.c1 && tl.segs[k+1]?.sound && !tl.segs[k+1].c0;
+  const low = joined ? .08 : 0;
+  const peak = Math.max(.35, s.o);
+  return { o: low + (peak - low) * attack * release, w: s.w, idx: s.i + 1 };
 }
 const lip = {
   tl: null, at: null,

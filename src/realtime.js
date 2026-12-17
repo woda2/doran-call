@@ -115,7 +115,7 @@ const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainC
 /* ----- one call ----- */
 const rtFresh = () => ({ on: false, line: null, mic: null, track: null, src: null, an: null, buf: null, levelWorks: false, responseId: "",
   greeted: false, spoke: false, busy: false, pending: false, redo: false, stale: false, queue: "",
-  speaking: false, said: "", feel: "", spokeAt: 0, heard: false, ending: false, bye: 0,
+  speaking: false, said: "", feel: "", spokeAt: 0, mouth: null, hasSignal: false, heard: false, ending: false, bye: 0,
   waitId: 0, thinkId: 0, connectId: 0, endId: 0, watch: 0 });
 const rt = rtFresh();
 
@@ -170,15 +170,58 @@ function rtLevel() {
   for (let i = 0; i < rt.buf.length; i++) { const v = (rt.buf[i] - 128) / 128; s += v * v; }
   return Math.sqrt(s / rt.buf.length);
 }
-// Mouth shape for this frame: follow the loudness of the friend's voice, or flap gently where the browser will not let us measure it.
+// Only the remote stream drives the lips. The transcript supplies the vowel
+// shapes, the audio supplies the accents and stops. This clock never gates the mic.
 function rtMouth(now) {
   if (!rt.speaking) { // sound heard before any event said so
     if (rt.busy && !rt.stale && rtLevel() > 0.03) rtSpeaking(); else return null;
   }
+  if (!rt.speaking || rt.stale) return null;
+  const m = rt.mouth;
+  const dt = Math.max(0, now - m.last);
+  m.last = now;
   const lv = rtLevel();
   if (lv > 0.015) rt.levelWorks = true;
-  const o = rt.levelWorks ? Math.min(1, lv * 7) : 0.25 + 0.35 * Math.abs(Math.sin(now / 115));
-  return { o, w: 0.5 + 0.18 * Math.sin(now / 210) };
+  if (lv > .007) {
+    rt.hasSignal = true;
+    m.voicedAt = now;
+    m.peak = Math.max(.035, lv, m.peak * Math.exp(-dt / 900));
+  }
+  // Text can arrive before the speaker starts. Some phones never supply
+  // samples, so give those a short grace period, then follow the words alone.
+  const measured = lv >= 0 && (rt.hasSignal || now - rt.spokeAt < 900);
+  const quiet = measured && now - m.voicedAt > 48;
+  if (quiet && m.time === 0) return { o: 0, w: .5 };
+  if (m.tl.text !== rt.said) {
+    m.tl = buildTimeline(rt.said);
+    sampleTimeline(m.tl, m.time); // find the current syllable in a longer transcript
+  }
+  const tl = m.tl;
+  // A real breath may begin a little before or after the written comma.
+  // Finish the current syllable, then wait at the next one for sound to resume.
+  const segment = tl.segs[tl.k];
+  const step = dt * 1.18;
+  if (quiet && segment) {
+    if (!segment.sound || m.time > segment.t0) m.time = Math.min(segment.t1, m.time + step);
+  } else {
+    m.time = Math.min(tl.total, m.time + step);
+    if (measured && segment && !segment.sound && m.time - segment.t0 > 95) {
+      m.time = Math.max(m.time, segment.t1);
+    }
+  }
+  const shape = sampleTimeline(tl, m.time);
+  m.idx = shape.idx;
+  if (quiet) return { o: 0, w: .5 };
+  // Audio may lead the first words or outlast the estimated last syllable.
+  // Never invent extra syllables after the text ends without a live signal.
+  if (!tl.spoken || (measured && m.time >= tl.spoken)) {
+    const elapsed = now - rt.spokeAt;
+    const phase = elapsed / 194 + .09 * Math.sin(elapsed / 155);
+    shape.o = .78 * Math.sin(Math.PI * phase) ** 2;
+    shape.w = .63 + .22 * Math.sin(elapsed / 340);
+  }
+  if (measured) shape.o *= .62 + .43 * Math.sqrt(Math.max(0, lv) / m.peak);
+  return shape;
 }
 function rtFeel(t) {
   const s = t.slice(-40);
@@ -194,16 +237,24 @@ function rtFeel(t) {
 function rtSpeaking() {
   if (rt.speaking || (rt.ending && rt.bye < 2)) return;
   rt.speaking = true; rt.spoke = true; rt.spokeAt = performance.now(); rt.feel = "";
+  rt.mouth = { tl: buildTimeline(""), time: 0, last: rt.spokeAt, voicedAt: -Infinity, peak: .05, idx: 0 };
   clearTimeout(rt.thinkId); rtMicOff();
   if (call.state !== "ending") setState("speaking");
 }
-// The words appear at about the pace they are spoken, since the text arrives ahead of the sound.
-function rtReveal(now) { revealCaption(Math.min(rt.said.length, Math.floor((now - rt.spokeAt) / 130))); }
+function rtReveal() {
+  const idx = Math.min(rt.said.length, rt.mouth.idx);
+  revealCaption(idx);
+  // Let the face anticipate the next couple of syllables, not a question
+  // several sentences ahead in a transcript that arrived all at once.
+  const until = Math.min(rt.said.length, idx + 2);
+  if (!idx || until === rt.mouth.felt) return;
+  rt.mouth.felt = until;
+  const feel = rtFeel(rt.said.slice(0, until));
+  if (feel !== rt.feel && call.face) { rt.feel = feel; call.face.setEmotion(feel); }
+}
 function rtCaption() {
   if (!rt.speaking) return;
-  setCaption(rt.said); rtReveal(performance.now());
-  const feel = rtFeel(rt.said);
-  if (feel !== rt.feel && call.face) { rt.feel = feel; call.face.setEmotion(feel); }
+  setCaption(rt.said); rtReveal();
 }
 // The friend's voice has stopped coming out of the speaker.
 function rtQuiet() {
