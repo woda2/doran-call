@@ -1,69 +1,139 @@
-// Exercise the real call artwork under a Pages-style subpath, without a microphone or API.
+// Exercise all three call portraits under a Pages-style subpath without using a microphone or API.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 const url = 'https://example.test/doran-call/';
+const friends = { mari: '마리', songi: '송이', parang: '파랑이' };
 
 (async () => {
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    page.setDefaultTimeout(12000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(() => { delete window.speechSynthesis; });
-    let missing = '';
+    await page.addInitScript(() => {
+      delete window.speechSynthesis;
+      window.SpeechRecognition = window.webkitSpeechRecognition = class { start() {} abort() {} stop() {} };
+    });
+    let missing;
     await page.route('**/*', route => {
       const request = route.request().url();
       if (request === url) return route.fulfill({ path: path.join(root, 'index.html') });
-      if (request.startsWith(url + 'assets/mari/') && !request.endsWith('/' + missing)) {
+      if (request === missing) return route.fulfill({ status: 404 });
+      if (request.startsWith(url + 'assets/')) {
         return route.fulfill({ path: path.join(root, request.slice(url.length)) });
       }
       return route.fulfill({ body: '' });
     });
-    async function call(friend) {
+    async function call(id, file) {
+      missing = file && url + 'assets/' + id + '/' + file;
       await page.goto(url);
-      await page.locator('.friend-card').filter({ hasText: friend }).click();
-      await page.click('#btnAccept', { force: true });
-      await page.waitForLoadState('networkidle');
+      await page.tap(`.friend-card[data-friend="${id}"]`);
+      await page.tap('#btnAccept', { force: true });
+      await page.waitForSelector('#scrCall[data-state="speaking"]');
+      assert((await page.innerText('#callName')).includes(friends[id]));
     }
 
-    await call('마리');
-    const portrait = page.locator('#stage .mari-portrait');
-    await portrait.waitFor();
-    // Poll once per animation frame so the 150 ms blink can't fall between locator retries.
-    await page.waitForFunction(() => document.querySelector('#stage image[href$="mouth-open.webp"]').getClientRects().length);
-    await page.waitForFunction(() => document.querySelector('#stage image[href$="eyes-closed.webp"]').getClientRects().length);
-    await page.waitForFunction(() => ![...document.querySelectorAll('#stage image[href*="eyes-"]')].some(el => el.getClientRects().length));
-    assert.equal(await page.locator('#stage .fx-love, #stage .fx-star').count(), 2);
-    await page.click('#btnBubble');
-    assert(await page.isVisible('#liveBubble'));
-    await page.click('#btnBubble');
+    // Watch from the start of the greeting. A blink or a syllable can last just a few frames.
+    const waitForLayer = file => page.waitForFunction(name =>
+      document.querySelector(`#stage image[href$="/${name}.webp"]`)?.getClientRects().length, file);
 
-    await page.waitForSelector('#scrCall[data-state="idle"]');
-    assert.equal(await portrait.locator('image[href*="mouth-"]:visible').count(), 0);
-    await page.locator('#capSaid').evaluate(el => { el.textContent = '바닷속 이야기야. '.repeat(20); });
-    for (const [width, height] of [[390, 844], [320, 568], [844, 390]]) {
-      await page.setViewportSize({ width, height });
-      const art = await portrait.boundingBox(), bubble = await page.locator('#capFriend').boundingBox();
-      assert(art.x + art.width * .31 >= 0 && art.x + art.width * .69 <= width);
-      assert(art.y + art.height * .48 <= bubble.y, 'caption covers chin');
-      assert(bubble.height > 20 && bubble.y + bubble.height <= (await page.locator('.dock').boundingBox()).y);
+    async function checkVisit() {
+      await Promise.all([
+        waitForLayer('mouth-open'),
+        waitForLayer('eyes-closed'),
+        page.waitForSelector('#stage svg.friend[data-visit="hello"] .guest-hello'),
+      ]);
+      await page.waitForFunction(() => ![...document.querySelectorAll('#stage image[href*="eyes-"]')].some(el => el.getClientRects().length));
+      await page.tap('#stage .invite');
+      const hug = '#stage svg.friend[data-visit="hug"]';
+      await page.waitForSelector(hug + ' image[href$="hug.webp"][opacity="1"]');
+      assert(await page.isVisible(hug + ' .guest-hearts.burst'));
+      // Wait for the end of the scene instead of relying on an exact 5.2 second timer.
+      await page.waitForSelector('#stage svg.friend:not([data-visit])');
+      assert(await page.isHidden('#stage .guest'));
+      assert.equal(await page.getAttribute('#stage image[href$="hug.webp"]', 'opacity'), '0');
+      assert.equal(await page.locator('#stage .guest-hearts.burst').count(), 0);
+      assert(await page.isVisible('#stage image[href$="portrait.webp"]'));
     }
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (missing of ['portrait.webp', 'eyes-closed.webp', 'mouth-small.webp']) {
-      await call('마리');
-      assert.equal(await page.locator('#stage image').count(), 0);
-      assert(await page.isVisible('#stage .eye-open'));
-      assert(await page.isVisible('#stage .m-fill'));
+
+    async function checkLayout(portrait) {
+      await page.locator('#capSaid').evaluate(el => { el.textContent = '우리 같이 놀자. '.repeat(20); });
+      for (const [width, height] of [[320, 568], [844, 390], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        const art = await portrait.boundingBox(), bubble = await page.locator('#capFriend').boundingBox();
+        assert(art.x + art.width * .31 >= 0 && art.x + art.width * .69 <= width);
+        assert(art.y + art.height * .48 <= bubble.y, 'caption covers chin');
+        assert(bubble.height > 20 && bubble.y + bubble.height <= (await page.locator('.dock').boundingBox()).y);
+        const blocked = await page.locator('#scrCall button:visible').evaluateAll(buttons => buttons.filter(btn => {
+          const b = btn.getBoundingClientRect();
+          return !btn.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+        }).map(btn => btn.id));
+        assert.deepEqual(blocked, [], `unreachable buttons at ${width}×${height}`);
+      }
     }
-    for (const friend of ['송이', '파랑이']) {
-      await call(friend);
-      assert.equal(await page.locator('#stage image').count(), 0);
-      assert(await page.isVisible('#stage .eye-open'));
+
+    async function checkControls() {
+      await page.tap('#btnBubble');
+      const slider = page.locator('#liveBubble');
+      const color = () => page.locator('#capFriend').evaluate(el => getComputedStyle(el).backgroundColor);
+      await slider.press('Home');
+      const opaque = await color();
+      await slider.press('End');
+      assert.notEqual(await color(), opaque);
+      await page.tap('#btnBubble');
+      assert(await slider.isHidden());
+      await page.tap('#btnSound');
+      assert.equal(await page.getAttribute('#btnSound', 'aria-pressed'), 'true');
+      await page.tap('#btnMic');
+      await page.waitForSelector('#scrCall[data-state="listening"]');
+      await page.tap('#btnKeys');
+      assert(await page.isVisible('#txtSay'));
+      await page.fill('#txtSay', '안녕!');
+      await page.tap('#typeBar .send');
+      await waitForLayer('eyes-think');
+      await page.waitForSelector('#stage image[href$="eyes-think.webp"]', { state: 'hidden' });
+      await page.tap('#btnToVoice');
+      await page.tap('#btnHang');
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('#stage .fx-love')).opacity === '1');
+      await page.tap('#btnHang');
+      await page.waitForSelector('#scrEnd');
+    }
+
+    for (const id of Object.keys(friends)) {
+      await call(id);
+      const portrait = page.locator(`#stage .${id}-portrait`);
+      await portrait.waitFor({ timeout: 5000 });
+      assert(await portrait.locator(`image[href$="/${id}/portrait.webp"]`).isVisible());
+      await checkVisit();
+      assert.equal(await page.locator('#stage .fx-love, #stage .fx-star').count(), 2);
+      await page.waitForSelector('#scrCall[data-state="idle"]');
+      // The frame which closes the mouth can arrive just after the state changes to idle.
+      await portrait.locator('image[href*="mouth-"]:visible').first().waitFor({ state: 'hidden', timeout: 1500 });
+      await checkLayout(portrait);
+      await checkControls();
+
+      // Losing an optional guest image must not replace the speaking portrait with the SVG fallback.
+      for (const file of ['visitor.webp', 'wave.webp', 'hug.webp']) {
+        await call(id, file);
+        await waitForLayer('mouth-open');
+        await page.waitForLoadState('networkidle');
+        assert(await portrait.isVisible());
+        assert.equal(await page.locator('#stage .invite, #stage .guest, #stage .guest-hearts').count(), 0);
+      }
+
+      for (const file of ['portrait.webp', 'eyes-closed.webp', 'mouth-open.webp']) {
+        await call(id, file);
+        await page.waitForLoadState('networkidle');
+        assert.equal(await page.locator('#stage image').count(), 0, `${id} with missing ${file}`);
+        assert(await page.isVisible('#stage .eye-open'));
+        assert(await page.isVisible(id === 'songi' ? '#stage .b-low' : '#stage .m-fill'));
+      }
+      console.log(id, 'portrait, speech, blinking, guest, hug, thinking, captions, controls and fallback passed');
     }
     assert.deepEqual(errors, []);
-    console.log('Mari portrait, blinking, speech, captions and SVG fallback passed');
   } finally {
     await browser.close();
   }

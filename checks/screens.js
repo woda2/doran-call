@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 const site = 'https://example.test/doran-call/';
+const friends = { mari: '마리', songi: '송이', parang: '파랑이' };
 
 (async () => {
   const browser = await chromium.launch();
@@ -30,13 +31,31 @@ const site = 'https://example.test/doran-call/';
           nodes.filter(el => el.scrollWidth > el.clientWidth).map(el => el.id || el.tagName));
         assert.deepEqual(overflow, [], `${label} horizontal overflow`);
       }
-      async function avatar(parent) {
+      async function avatar(parent, id) {
         const img = parent.locator('img:visible');
+        if (missing) {
+          await parent.locator('.eye-open').first().waitFor({ timeout: 3000 });
+          assert.equal(await img.count(), 0);
+          return;
+        }
         await img.waitFor({ timeout: 3000 });
         await img.evaluate(el => el.decode());
+        assert.equal(await img.evaluate(el => el.currentSrc), site + 'assets/' + id + '/avatar.webp');
       }
 
-      const mari = page.locator('.friend-card').filter({ hasText: '마리' });
+      async function checkFriends() {
+        for (const [id, name] of Object.entries(friends)) {
+          const card = page.locator(`.friend-card[data-friend="${id}"]`);
+          await avatar(card.locator('.thumb'), id);
+          await card.tap();
+          await screen('scrRing');
+          assert((await page.innerText('#ringName')).includes(name));
+          await avatar(page.locator('#ringPortrait'), id);
+          await page.tap('#btnDecline');
+          await screen('scrHome');
+        }
+      }
+
       for (const [width, height] of [[320, 568], [844, 390], [390, 844]]) {
         await page.setViewportSize({ width, height });
         await page.goto(site + entry);
@@ -44,25 +63,16 @@ const site = 'https://example.test/doran-call/';
         assert.equal(await page.evaluate(() => innerWidth), width);
         assert.equal(await page.locator('.friend-card:visible').count(), 3);
         assert.ok(await page.locator('.friend-card').last().evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
-        await avatar(mari.locator('.thumb'));
         await page.tap('#btnSettings');
         await screen('scrSettings');
         await page.tap('#btnSaveSettings');
         await screen('scrHome');
-        await mari.tap();
-        await screen('scrRing');
-        assert.match(await page.innerText('#ringName'), /마리/);
-        await avatar(page.locator('#ringPortrait'));
-        await page.tap('#btnDecline');
-        await screen('scrHome');
+        await checkFriends();
       }
       missing = true;
       await page.reload();
       await screen('scrHome');
-      await mari.locator('.thumb .eye-open').first().waitFor({ timeout: 3000 });
-      await mari.tap();
-      await screen('scrRing');
-      await page.locator('#ringPortrait .eye-open').first().waitFor({ timeout: 3000 });
+      await checkFriends();
       assert.deepEqual(errors, []);
       await page.close();
     }

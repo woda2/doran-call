@@ -176,70 +176,159 @@ body:has(.home:not([hidden]),.ring:not([hidden])){
 }
 
 /* ---------- call ---------- */
-.call{position:relative;padding:0;gap:0;overflow:hidden;background:var(--v-bg);color:var(--v-ink)}
-.stage{position:absolute;inset:0}
-.call-top,.captions,.dock{position:relative;z-index:2;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.call-top{display:flex;align-items:center;gap:10px;padding-block:12px 26px;background:linear-gradient(var(--v-scrim),var(--v-clear))}
-.call-top .id{min-width:0;flex:1;display:flex;flex-direction:column;line-height:1.2}
-.call-top .nm{font-family:var(--font-display);font-size:1.35rem}
-.call-top .sub{color:var(--v-soft);font-size:.82rem}
-.timer{font-variant-numeric:tabular-nums;font-family:var(--font-display);font-size:1.1rem;background:var(--v-glass);border-radius:999px;padding:4px 12px}
-.timer.over{background:var(--accent)}
-.sound-slot{width:44px;height:44px;flex:none;display:grid;place-items:center}
-.sound-btn{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:var(--v-glass);color:var(--v-ink);display:grid;place-items:center}
-.sound-btn[aria-expanded="true"]{background:var(--v-ink);color:var(--v-bg)}
-.bubble-bar{position:relative;z-index:2;margin:-16px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));display:flex;align-items:center;gap:10px;background:var(--v-scrim);border-radius:999px;padding:4px 16px;font-family:var(--font-display);font-size:1rem}
-.bubble-bar[hidden]{display:none}
+.call{position:relative;display:grid;grid-template:54% minmax(0,1fr) auto / 100%;
+  padding:0;gap:0;overflow:hidden;background:var(--v-bg);color:white;
+  --glass:rgba(8,43,78,.55);--rim:1.5px solid #ffffff85;--gutter:clamp(12px,4vw,20px)}
+.stage{position:absolute;inset:0;overflow:hidden}
+.invite{position:absolute;inset:21% 13% 49%;background:transparent;border:0;border-radius:45%;touch-action:manipulation}
+.call-top,.captions,.dock{position:relative;z-index:2;padding-left:max(var(--gutter),env(safe-area-inset-left,0px));padding-right:max(var(--gutter),env(safe-area-inset-right,0px))}
+.call-top,.bubble-bar{grid-area:1/1;align-self:start}
+.call-top{display:flex;align-items:center;gap:9px;padding-block:14px 25px;background:linear-gradient(#052543b8,transparent)}
+.call-top .id{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;line-height:1.15;text-shadow:0 1px 5px #052745,0 1px 10px #052745}
+.call-top .nm{font-family:var(--font-display);font-size:1.4rem}
+.call-top .sub{color:#fff;font-size:.8rem;font-weight:bold}
+.timer,.sound-btn,.bubble-bar{display:flex;align-items:center;justify-content:center;gap:6px;border:var(--rim);
+  background:var(--glass);border-radius:999px;color:white;box-shadow:0 3px 7px #042c5324;backdrop-filter:blur(10px)}
+.timer{font:1.06rem var(--font-display);font-variant-numeric:tabular-nums;padding:5px 10px;min-height:36px}
+.timer::before{content:"";width:8px;height:8px;border-radius:50%;background:#67ffbf;box-shadow:0 0 6px #3cfdb677}
+.timer.over{background:#c63160}
+.sound-slot,.sound-btn{width:44px;height:44px;flex:none}
+.sound-btn .ic{width:22px;height:22px}
+.sound-btn[aria-expanded="true"],.sound-btn[aria-pressed="true"]{background:white;color:#134b77}
+.bubble-bar{position:relative;z-index:3;margin:68px var(--gutter) 0;padding:4px 16px;background:#082643e6;font:1rem var(--font-display)}
 .bubble-bar input{flex:1;min-width:0;height:40px;accent-color:var(--sun)}
 .bubble-bar output{min-width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
-.captions{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:6px}
-.cap-friend{align-self:flex-start;max-width:94%;background:rgb(255 255 255 / calc(.96 * var(--bub-a,1)));color:var(--v-bubble-ink);--halo:rgb(255 255 255 / var(--bub-h,0));text-shadow:0 0 1px var(--halo),0 0 2px var(--halo),0 0 3px var(--halo),0 0 3px var(--halo),0 0 5px var(--halo),0 0 5px var(--halo),0 0 9px var(--halo),0 0 14px var(--halo);border-radius:22px 22px 22px 6px;padding:10px 16px;font-family:var(--font-display);font-size:1.3rem;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
-.cap-friend .rest{color:rgb(20 50 75 / calc(.42 + .34 * var(--bub-t,0)))}
-.cap-me{align-self:flex-end;max-width:86%;background:rgb(20 50 75 / calc(.88 * var(--bub-a,1)));color:var(--v-ink);--halo:rgb(8 26 44 / var(--bub-h,0));text-shadow:0 0 1px var(--halo),0 0 2px var(--halo),0 0 3px var(--halo),0 0 5px var(--halo),0 0 9px var(--halo);border-radius:20px 20px 6px 20px;padding:8px 14px;font-size:1.02rem;overflow-wrap:anywhere}
-.cap-me.live{opacity:.8}
-.dock{display:flex;flex-direction:column;gap:10px;padding-block:22px 16px;background:linear-gradient(var(--v-clear),var(--v-scrim) 34%)}
-.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:2px}
-.chips::-webkit-scrollbar{display:none}
-.chip{flex:none;border:0;border-radius:999px;background:var(--v-bubble);color:var(--v-bubble-ink);padding:8px 14px;font-family:var(--font-display);font-size:1rem}
-.bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
-.bar .l{justify-self:start}.bar .r{justify-self:end}
-.small-round{width:54px;height:54px;border-radius:50%;border:0;background:var(--v-glass);color:var(--v-ink);display:grid;place-items:center;flex:none}
-.small-round.hang{background:var(--hang);color:var(--on-strong)}
-.small-round.hang svg{transform:rotate(135deg)}
-.small-round.send{background:var(--sun);color:var(--sun-ink)}
-.mic{width:96px;height:96px;border-radius:50%;border:0;background:var(--sun);color:var(--sun-ink);display:grid;place-items:center}
-.mic svg.ic{width:44px;height:44px;stroke-width:2}
-.call[data-state="idle"] .mic{animation:micpulse 1.8s ease-out infinite}
-.call[data-state="listening"] .mic{background:var(--accent);color:var(--on-strong);animation:hear .7s ease-in-out infinite alternate}
-.call[data-state="thinking"] .mic,.call[data-state="ending"] .mic{opacity:.45}
-.typebar{display:flex;gap:8px;align-items:center}
-.typebar input{flex:1;min-width:0;height:54px;border-radius:999px;border:0;background:var(--v-bubble);color:var(--v-bubble-ink);padding:0 18px;font-size:1.05rem}
-.call[data-mode="voice"] .typebar{display:none}
-.call[data-mode="type"] .bar{display:none}
-.call[data-ear="off"] .to-voice{display:none}
-.hint{text-align:center;color:var(--v-soft);font-size:.95rem;min-height:1.5em}
 
-/* Keep long captions below Mari's chin. The controls take only the space they need. */
-.call:has(.mari-portrait){display:grid;grid-template:50% minmax(0,1fr) auto / 100%}
-.stage:has(.mari-portrait) ~ :is(.call-top,.bubble-bar){grid-area:1/1;align-self:start}
-.stage:has(.mari-portrait) ~ .bubble-bar{margin-top:66px}
-.stage:has(.mari-portrait) ~ .captions{margin-top:0;min-height:0;justify-content:flex-end}
-.stage:has(.mari-portrait) ~ .captions>p{overflow-y:auto}
+/* Keep the full message scrollable below the chin, even with the keyboard open. */
+.captions{min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding-bottom:5px;pointer-events:none}
+.captions>p{pointer-events:auto;overflow-y:auto;overscroll-behavior:contain}
+@media(min-height:510px){
+  .call:has(.friend:is([data-visit="hug"],[data-visit="hello"])){
+    grid-template-rows:clamp(54%,100% - 201px,67%) minmax(0,1fr) auto}
+  .call[data-mode="voice"]:has(.friend:is([data-visit="hug"],[data-visit="hello"])){
+    grid-template-rows:clamp(54%,100% - 192px,67%) minmax(0,1fr) auto}
+}
+.cap-friend,.cap-me{--a:var(--bub-a,1);--halo:rgb(255 255 255 / var(--bub-h,0));overflow-wrap:anywhere;
+  border:2px solid rgb(255 255 255 / var(--a));
+  box-shadow:0 5px 12px rgb(10 54 91 / calc(.22 * var(--a)));
+  text-shadow:0 0 1px var(--halo),0 0 2px var(--halo),0 0 3px var(--halo),0 0 4px var(--halo),0 0 6px var(--halo),0 0 10px var(--halo)}
+.cap-friend{align-self:flex-start;max-width:96%;background:rgb(255 255 255 / calc(.96 * var(--a)));color:#103663;
+  border-radius:9px 25px 25px 25px;padding:12px 17px;font:clamp(1.12rem,5.2vw,1.36rem)/1.37 var(--font-display);word-break:keep-all}
+.cap-friend .rest{color:rgb(26 63 94 / calc(.6 + .21 * var(--bub-t,0)))}
+.cap-me{align-self:flex-end;max-width:88%;background:rgb(9 68 103 / calc(.92 * var(--a)));color:white;
+  --halo:rgb(4 28 59 / var(--bub-h,0));border-color:rgb(147 246 244 / var(--a));border-radius:22px 22px 7px 22px;
+  padding:8px 15px;font-size:1.04rem;font-weight:600}
+.cap-me.live{opacity:.9}
+.dock{display:flex;flex-direction:column;gap:10px;padding-block:12px 15px;background:linear-gradient(transparent,#0827508a 48%,#062246c9)}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-block:3px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:2px solid white;border-radius:999px;background:#e2f8ff;color:#13436b;
+  box-shadow:0 3px #95cce7;padding:8px 14px;font:1rem var(--font-display)}
+.bar{width:min(100%,338px);align-self:center;display:flex;align-items:center;justify-content:space-between;
+  padding:0 clamp(12px,5vw,22px);height:84px;border:var(--rim);border-radius:60px;background:var(--glass);
+  box-shadow:inset 0 2px 0 #ffffff3d,0 6px 16px #05204333;backdrop-filter:blur(14px)}
+.small-round,.mic{--light:#fff;--base:#d5efff;--shadow:#80b6d7;width:54px;height:54px;
+  border-radius:50%;border:2.5px solid white;display:grid;place-items:center;flex:none;color:#185987;
+  background:linear-gradient(var(--light),var(--base));box-shadow:0 4px var(--shadow),0 6px 12px #031c443b,inset 0 3px 1px #ffffff42;
+  transition:transform .15s}
+.small-round.hang{--light:#ff8583;--base:#fc4156;--shadow:#c62c4a;color:white}
+.small-round.hang svg{transform:rotate(135deg);width:29px;height:29px}
+.mic,.small-round.send{--light:#ffe988;--base:#ffbd26;--shadow:#df8b16;color:#71400b}
+.mic{position:relative;width:88px;height:88px;border-width:3px;margin-bottom:7px}
+.mic svg.ic{width:40px;height:40px;stroke-width:2.4}
+.call[data-state="idle"] .mic::before,.call[data-state="listening"] .mic::before{
+  content:"";position:absolute;inset:-3px;border-radius:inherit;animation:micpulse 1.9s ease-out infinite}
+.call[data-state="listening"] .mic{--light:#ff9abb;--base:#f64588;--shadow:#b92665;--sun-ring:#ff92b2a3;color:white}
+.call[data-state="listening"] .mic::before{animation-duration:1s}
+.call[data-state="thinking"] .mic,.call[data-state="ending"] .mic{filter:saturate(.45)}
+.call button:active:not(.invite){transform:translateY(2px) scale(.95)}
+.typebar{display:flex;gap:8px;align-items:center}
+.typebar input{flex:1;min-width:0;height:54px;border-radius:999px;border:2px solid white;
+  background:#f5fcff;color:#133c62;padding:0 14px;font-size:1.05rem}
+.call[data-mode="voice"] :is(.typebar,.chips),.call[data-mode="type"] .bar,.call[data-ear="off"] .to-voice{display:none}
+.hint{text-align:center;color:white;font:1.05rem/1.35 var(--font-display);min-height:1.35em;text-shadow:0 2px 5px #071a32}
 @media(max-width:370px){
-  .stage:has(.mari-portrait) ~ .call-top{gap:5px;padding-inline:10px}
-  .stage:has(.mari-portrait) ~ .call-top .nm{font-size:1.1rem}
+  .call-top{gap:5px;padding-inline:10px}
+  .call-top .nm{font-size:1.1rem}
+  .call-top .sub{font-size:.73rem}
+  .timer{padding-inline:7px;font-size:.95rem}
+  .typebar{gap:5px}
+  .typebar .small-round{width:46px;height:46px}
+  .typebar input{font-size:1rem;padding-inline:10px}
 }
-@media(max-height:660px){
-  .stage:has(.mari-portrait) ~ .dock{padding-block:8px;gap:4px}
-  .stage:has(.mari-portrait) ~ .captions>p{font-size:1rem;padding:6px 12px}
+@media(max-height:680px){
+  .dock{padding-block:8px;gap:6px}
+  .captions{gap:4px}
+  .captions>p{font-size:1.04rem;padding:6px 12px}
+  .bar{height:72px}
+  .mic{width:75px;height:75px}
+  .chip{padding:6px 11px}
+  .hint{font-size:.95rem}
 }
-@media(min-aspect-ratio:4/5){
-  .stage:has(.mari-portrait){background:linear-gradient(#04618b,#43b4c8,#153d73)}
-  .stage:has(.mari-portrait) svg{max-width:80dvh;margin:auto;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+@media(max-height:620px){
+  .typebar input,.typebar .small-round{height:44px}
+  .typebar .small-round{width:44px}
+  .chip{padding-block:3px}
+  .call[data-mode="type"] .dock{gap:4px;padding-block:5px}
+}
+@media(min-aspect-ratio:2/3){
+  .stage:has(.portrait)::before{content:"";position:absolute;inset:-24px;background:var(--scene) center/cover;filter:blur(16px) brightness(.76)}
+  .stage:has(.portrait) svg{position:relative;max-width:67dvh;margin:auto;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
 }
 @media(max-height:500px){
-  .stage:has(.mari-portrait) ~ .bubble-bar{margin-top:54px;padding-block:0}
-  .stage:has(.mari-portrait) ~ .dock .mic{width:56px;height:56px}
+  .call-top{padding-block:7px}
+  .bubble-bar{margin-top:54px;padding-block:0}
+  .bar{height:54px}
+  .mic{width:57px;height:57px}
+  .mic svg.ic{width:30px;height:30px}
+  .small-round,.typebar input{width:44px;height:44px}
+  .dock{padding-block:5px;gap:4px}
+  .typebar input{height:44px}
+  .chip{padding-block:3px}
+  .captions>p{line-height:1.21;padding-block:3px;font-size:.97rem}
+}
+@media(max-height:420px){
+  .call[data-mode="type"] .chips{display:none}
+  .captions{gap:2px;padding-bottom:1px}
+  .captions>p{padding-block:2px}
+}
+@media(max-height:340px){
+  .call .hint{min-height:0;font-size:.83rem}
+  .call .dock{gap:2px;padding-block:3px}
+  .captions>p{font-size:.91rem}
+}
+@media(min-height:510px) and (max-height:680px){
+  .call:has(.friend[data-visit]) .captions>p{font-size:1rem;line-height:1.24;padding-block:4px}
+}
+
+/* Breathing, small listening tilts, and a closer look when a guest flies past. */
+.portrait .actor{transform-box:fill-box;transform-origin:50% 38%;transition:rotate .5s ease,scale .25s;animation:float-close 6s ease-in-out infinite}
+.songi-portrait .actor{animation-duration:4.7s}
+.parang-portrait .actor{animation-duration:5.3s}
+.friend:is([data-face="thinking"],[data-face="curious"]) .actor{rotate:1.35deg}
+.friend[data-face="listening"] .actor{rotate:-.8deg}
+.friend[data-visit="hug"] .actor{rotate:-1.45deg}
+.friend[data-visit="dart"] .actor{rotate:1.55deg}
+.friend[data-face="surprised"] .actor{scale:1.025}
+@keyframes float-close{
+  0%,100%{transform:translate(0,-1px) scale(1.045)}
+  32%{transform:translate(13px,-12px) scale(1.064)}
+  69%{transform:translate(-10px,7px) scale(1.05)}
+}
+.guest-hello{filter:drop-shadow(0 2px 3px #104d7f55)}
+.hug-pose{transition:opacity .12s}
+.guest-hello path{fill-opacity:var(--bub-a,1)}
+.guest-hello text{stroke:rgb(255 255 255 / var(--bub-h,0));stroke-width:3px;paint-order:stroke fill}
+.guest-hearts path{opacity:0;transform-box:fill-box;transform-origin:center}
+.guest-hearts.burst path{animation:heart-rise 1.5s ease-out both}
+@keyframes heart-rise{
+  0%{opacity:0;transform:scale(.25)}
+  15%{opacity:1}
+  42%{opacity:1;transform:translate(-10px,-40px) rotate(-10deg) scale(1.14)}
+  100%{opacity:0;transform:translate(3px,-108px) rotate(15deg) scale(.65)}
+}
+@media(prefers-reduced-motion:reduce){
+  .call .actor,.call .hug-pose,.call .guest-hearts.burst path,.call .mic::before,.call .fx-dots circle{animation:none!important;transition:none;rotate:none!important;scale:none!important}
 }
 
 /* ---------- end ---------- */
@@ -340,7 +429,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <ul class="friends" id="friendList"></ul>
     <details class="grown">
       <summary>
-        <strong>보호자께 <span class="ver">· 버전 14</span></strong>
+        <strong>보호자께 <span class="ver">· 버전 15</span></strong>
         <span class="status-toggle">통화 상태 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="guardian-note">친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</span>
         <span class="notice" id="noticeLine" role="status" hidden></span>
@@ -912,68 +1001,199 @@ const EMO = {
 };
 const LERP = ["s", "o", "w", "cheek", "px", "py", "es", "sy", "bdy", "bin", "bl", "tilt"];
 
-const MARI_ASSETS = "assets/mari/";
-function loadMariAvatar(svg) {
+// Each WebP cutout uses pixel coordinates in the same 1024 × 1536 illustration.
+const PORTRAITS = {
+  mari:   { eyes: [320,440,384,160], think: [320,382,384,220], mouth: [416,616,192,120], guest: "물고기" },
+  songi:  { eyes: [304,420,416,236], mouth: [418,576,188,184], guest: "파랑새" },
+  parang: { eyes: [256,394,512,260], mouth: [384,652,256,168], guest: "물고기" },
+};
+function picture(id, name) { return `assets/${id}/${name}.webp`; }
+function layersFor(id) {
+  const { eyes, think = eyes, mouth } = PORTRAITS[id];
+  return {
+    portrait: [0,0,1024,1536], "eyes-half": eyes, "eyes-closed": eyes,
+    "mouth-small": mouth, "mouth-open": mouth, "mouth-round": mouth,
+    "eyes-think": think,
+  };
+}
+
+function loadAvatar(svg, id) {
   const holder = svg.parentElement, avatar = new Image();
   avatar.alt = "";
   avatar.className = "avatar";
   avatar.onload = () => {
-    // The ringing screen can already belong to another friend when the download finishes.
+    // A different friend might be ringing by the time the image arrives.
     if (svg.parentElement === holder) holder.append(avatar);
   };
-  avatar.src = MARI_ASSETS + "avatar.webp";
+  avatar.src = picture(id, "avatar");
 }
 
-// Positions in the original 1024 × 1536 portrait. The same transform crops all layers together.
-const MARI_LAYERS = [
-  ["portrait", 0, 0, 1024, 1536],
-  ["eyes-half", 320, 440, 384, 160],
-  ["eyes-closed", 320, 440, 384, 160],
-  ["mouth-small", 416, 616, 192, 120],
-  ["mouth-open", 416, 616, 192, 120],
-  ["mouth-round", 416, 616, 192, 120],
-];
-function loadMariPortrait(face) {
+function svgPart(parent, tag, attrs = {}) {
+  const node = document.createElementNS(parent.namespaceURI, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  parent.append(node);
+  return node;
+}
+function loadPortrait(face, id) {
   const svg = face.svg;
-  const group = document.createElementNS(svg.namespaceURI, "g");
-  group.setAttribute("transform", `translate(0 56) scale(${400 / 1024})`);
-  group.setAttribute("opacity", "0");
-  svg.insertBefore(group, svg.querySelector(".fx"));
+  const group = svgPart(svg, "g", { transform: "translate(0 56) scale(0.390625)", opacity: 0 });
+  const actor = svgPart(group, "g", { class: "actor" });
+  const layers = {}, records = Object.entries(layersFor(id));
+  let pending = records.length, eyes, mouth, visit;
 
-  // Keep the animated drawing until *every* layer loads, including the blink and speech frames.
-  const layers = {};
-  let pending = MARI_LAYERS.length;
-  for (const [name, x, y, width, height] of MARI_LAYERS) {
-    const image = document.createElementNS(svg.namespaceURI, "image");
-    for (const [key, value] of Object.entries({ x, y, width, height })) image.setAttribute(key, value);
+  // Leave the animated vector face intact until the full set is ready.
+  for (const [name, [x, y, width, height]] of records) {
+    const image = svgPart(actor, "image", { x, y, width, height });
+    layers[name] = image;
     if (name !== "portrait") image.style.display = "none";
+    image.onerror = () => group.remove();
     image.onload = () => {
       if (--pending || !group.isConnected) return;
-      const glints = svg.querySelector(".twinkle").parentNode;
-      svg.replaceChildren(group, ...svg.querySelectorAll(".bubble"), glints, ...svg.querySelectorAll(".fx"));
+      const glints = svg.querySelector(".twinkle")?.parentNode;
+      // Keep foreground effects out of the character's eyes and mouth.
+      const flakes = [...svg.querySelectorAll(".snow,.bubble")].filter(node =>
+        Math.abs(Number(node.getAttribute("cx")) - 200) > 80);
+      svg.replaceChildren(group, ...flakes, ...(glints ? [glints] : []), ...svg.querySelectorAll(".fx"));
       group.removeAttribute("opacity");
-      group.classList.add("mari-portrait");
+      group.classList.add("portrait", id + "-portrait");
+      svg.parentElement.style.setProperty("--scene", `url("${picture(id, "portrait")}")`);
       face.drawPortrait = draw;
+      visit = addVisits(id, svg, actor, layers.portrait);
     };
-    image.onerror = () => group.remove();
-    layers[name] = image;
-    group.append(image);
-    image.setAttribute("href", MARI_ASSETS + name + ".webp");
+    image.setAttribute("href", picture(id, name));
   }
 
-  let eyes, mouth;
   function swap(prev, next) {
     if (prev === next) return;
     if (prev) prev.style.display = "none";
     if (next) next.style.display = "";
   }
-  function draw(blink, open, width) {
-    const lids = blink < .38 ? layers["eyes-closed"] : blink < .83 ? layers["eyes-half"] : null;
+  function draw(now, blink, open, width) {
+    const mood = svg.dataset.face;
+    const snuggling = visit(now, mood);
+    const smile = snuggling || (["love", "laugh", "proud"].includes(mood) && now - face.emotionAt < 540);
+    const lookingUp = mood === "thinking" || now < face.thinkUntil || svg.dataset.visit === "dart"
+      || (mood === "curious" && now - face.emotionAt < 1050);
+    const lids = blink < .38 || smile ? layers["eyes-closed"] : blink < .83 ? layers["eyes-half"]
+      : lookingUp ? layers["eyes-think"] : null;
     const lips = open < .16 ? null : width < .38 ? layers["mouth-round"]
       : open < .46 ? layers["mouth-small"] : layers["mouth-open"];
     swap(eyes, lids); swap(mouth, lips);
     eyes = lids; mouth = lips;
   }
+}
+
+// A brief visit uses the face clock, so it stops with the call and has no outstanding timers.
+function addVisits(id, svg, actor, base) {
+  const stage = svg.parentElement;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const hug = svgPart(actor, "image", { class: "hug-pose", x: 0, y: 704, width: 1024, height: 832, opacity: 0 });
+  actor.insertBefore(hug, base.nextSibling);
+  const guest = svgPart(svg, "g", { class: "guest", visibility: "hidden" });
+  const poses = ["visitor", "wave"].map(() => svgPart(guest, "image", {
+    x: -82, y: -44, width: 164, height: 88
+  }));
+  const hi = svgPart(guest, "g", { class: "guest-hello" });
+  svgPart(hi, "path", { fill: "#fff", d: "M-30 -70h60a15 15 0 0 1 0 30H8L0 -31l-1 -9h-29a15 15 0 0 1 0 -30" });
+  svgPart(hi, "text", { "text-anchor": "middle", y: -49, fill: "#15547e", "font-size": 19 }).textContent = "안녕!";
+  const hearts = svgPart(svg, "g", { class: "guest-hearts" });
+  for (let i = 0; i < 6; i++) {
+    const heart = svgPart(hearts, "g", { transform: `translate(${[97,287,129,307,91,275][i]} ${385 + i % 3 * 23})` });
+    const shape = svgPart(heart, "path", { fill: ["#ff4782", "#ff96b4", "#ff6a81"][i%3], stroke: "#fff", "stroke-width": 1.6,
+      d: "M0 12C-26 -4 -9 -20 0 -10C9 -20 26 -4 0 12Z" });
+    shape.style.animationDelay = i * .18 + "s";
+  }
+
+  const invite = document.createElement("button");
+  invite.type = "button"; invite.className = "invite";
+  invite.setAttribute("aria-label", PORTRAITS[id].guest + " 친구 부르기");
+  let pending = 3;
+  for (const [i, image] of [...poses, hug].entries()) {
+    // Optional scenes never delay the face or break lip sync on a slow connection.
+    image.onload = () => {
+      if (--pending === 0 && svg.parentElement === stage) stage.append(invite);
+    };
+    image.onerror = () => { guest.remove(); hug.remove(); hearts.remove(); };
+    image.setAttribute("href", picture(id, ["visitor", "wave", "hug"][i]));
+  }
+
+  let scene = "", last = "", start = 0, direction = 1, caught = false;
+  let next = performance.now() + 1600 + Math.random() * 1800;
+  function begin(name, now) {
+    // A tap while the guest is greeting brings it directly into the friend's arms.
+    caught = name === "hug" && scene === "hello" && now-start > 850 && now-start < 2720;
+    scene = name; start = now - (caught ? 650 : 0);
+    if (!caught) direction = name === "hug" || Math.random() < .5 ? 1 : -1;
+    svg.dataset.visit = name;
+    hearts.classList.remove("burst");
+    hi.setAttribute("transform", `translate(${-direction * 12} 3) scale(.85)`);
+    for (const pose of poses) pose.setAttribute("transform", `scale(${direction} 1)`);
+  }
+  invite.onclick = () => {
+    if (!scene) begin(last === "hug" ? "hello" : "hug", performance.now());
+    else if (scene !== "hug") begin("hug", performance.now());
+    else hearts.classList.add("burst");
+  };
+
+  function swim(x, y, angle, scale, wink, greet) {
+    guest.setAttribute("visibility", "visible");
+    guest.setAttribute("transform", `translate(${200 + direction*(x-200)} ${y}) rotate(${direction*angle}) scale(${scale})`);
+    poses[0].style.display = wink ? "none" : "";
+    poses[1].style.display = wink ? "" : "none";
+    hi.style.display = greet ? "" : "none";
+  }
+  const ease = t => .5 - .5 * Math.cos(Math.PI * Math.min(1, Math.max(0,t)));
+  return (now, mood) => {
+    if (pending) return false;
+    if (!scene && now > next && !reduced.matches && !["thinking","sad","sleepy"].includes(mood)) {
+      // The first pair introduces the guest, then vary the visit and the direction.
+      const choices = ["hello","hug","dart","peek"].filter(name => name !== last);
+      begin(!last ? "hello" : last === "hello" ? "hug" : pick(choices), now);
+    }
+    if (!scene) return false;
+    const t = (now-start)/1000;
+    const quiet = reduced.matches;
+    const duration = quiet ? 1.9 : scene === "hug" ? 5.2 : scene === "hello" ? 3.9 : 2.2;
+    if (t >= duration) {
+      guest.setAttribute("visibility", "hidden");
+      hug.setAttribute("opacity", 0);
+      hearts.classList.remove("burst");
+      delete svg.dataset.visit;
+      last = scene; scene = "";
+      next = now + 8000 + Math.random() * 12500;
+      return false;
+    }
+    if (scene === "hug") {
+      const held = quiet || (t >= 1.1 && t < 4.05);
+      hug.setAttribute("opacity", held ? 1 : 0);
+      if (held) {
+        guest.setAttribute("visibility", "hidden");
+        if (!quiet) hearts.classList.add("burst");
+      } else {
+        const enter = t < 1.1, from = caught ? 140 : -72;
+        const p = enter ? ease(caught ? (t-.65)/.45 : t/1.15) : ease((t-4)/1.22);
+        const cx = 200 - direction*(id === "mari" ? 30 : 8);
+        swim(enter ? from + (cx-from)*p : cx+(470-cx)*p, 412 + (enter ? 22 : -15)*Math.sin(p*Math.PI),
+          (enter ? 12 : -16)*Math.sin(p*Math.PI), 1.2, false, false);
+      }
+      return held && t < 2.15;
+    }
+    if (scene === "peek") {
+      // A shy peek from the side, a second little hop, then back the same way.
+      const hop = Math.sin(Math.PI * t / duration);
+      swim(-10 + 119 * hop, 394 + 18 * Math.cos(4 * Math.PI * t / duration), -16 * hop, .84, hop > .96, false);
+      return false;
+    }
+    const dash = scene === "dart";
+    const x = dash ? -65 + 530*t/duration : -75 + 215*ease(t/.95) + 340*ease((t-2.72)/1.2);
+    const y = dash ? 188 - 48*Math.sin(t/duration*Math.PI) : 415 + Math.sin(t*4.6)*9;
+    const greet = !dash && t > .82 && t < 2.65;
+    const wink = (greet && (Math.abs(t-1.32)<.22 || Math.abs(t-2.14)<.18)) ||
+      (id === "songi" && !greet && Math.sin(t*19) > .6);
+    if (quiet) swim(144, 414, 0, .88, false, true);
+    else swim(x, y, 9*Math.sin(t*5), dash ? .7 : .99, wink, greet);
+    return false;
+  };
 }
 
 class Face {
@@ -989,18 +1209,21 @@ class Face {
     this.mo = 0; this.mw = 0.5; this.ms = 0.6; this.arcOn = null;
     this.blinkT = -1e9; this.nextBlink = performance.now() + 1500 + Math.random() * 2500;
     this.setEmotion("happy"); this.snap();
-    if (cfg === CFG_MARI) {
-      if (svg.parentElement.matches(".thumb, #ringPortrait, #bubblePic")) loadMariAvatar(svg);
-      if (svg.parentElement.id === "ringPortrait") {
-        // Fetch the larger call artwork only once Mari rings.
-        for (const [name] of MARI_LAYERS) new Image().src = MARI_ASSETS + name + ".webp";
-      }
-      if (svg.parentElement.id === "stage") loadMariPortrait(this);
+    const { id } = FRIENDS.find(f => f.cfg === cfg);
+    const holder = svg.parentElement;
+    if (holder.matches(".thumb, #ringPortrait, #bubblePic")) loadAvatar(svg, id);
+    if (holder.id === "ringPortrait") {
+      // Only preload the larger images for the friend who is calling.
+      for (const name of Object.keys(layersFor(id))) new Image().src = picture(id, name);
     }
+    if (holder.id === "stage") loadPortrait(this, id);
   }
   setEmotion(name) {
     if (!EMO[name]) name = "happy";
     this.tgt = Object.assign({}, EMO.base, EMO[name]);
+    this.emotionAt = performance.now();
+    // A local reply may arrive in the same frame. Keep the glance visible without delaying speech.
+    if (name === "thinking") this.thinkUntil = this.emotionAt + 800;
     this.svg.dataset.face = name;
   }
   snap() { Object.assign(this.cur, this.tgt); this.mo = this.cur.o; this.mw = this.cur.w; this.ms = this.cur.s; this.apply(1); }
@@ -1012,7 +1235,7 @@ class Face {
     const bk = bt < 150 ? 0.08 + 0.92 * (Math.abs(bt - 75) / 75) : 1;
     const mo = ls ? ls.o : c.o, mw = ls ? ls.w : c.w, ms = ls ? c.s * 0.55 : c.s;
     this.mo += (mo - this.mo) * km; this.mw += (mw - this.mw) * km; this.ms += (ms - this.ms) * k;
-    if (this.drawPortrait) this.drawPortrait(bk * c.sy, ls ? this.mo : 0, this.mw);
+    if (this.drawPortrait) this.drawPortrait(now, bk * c.sy, ls ? this.mo : 0, this.mw);
     else this.apply(bk);
   }
   apply(bk) {
