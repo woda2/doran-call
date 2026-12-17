@@ -183,6 +183,18 @@ body:has(.home:not([hidden]),.ring:not([hidden])){
 .stage .connecting{background:var(--scene) center/cover;transform:scale(1.045);transform-origin:50% 38%}
 .stage .connecting>*{opacity:0}
 .invite{position:absolute;inset:21% 13% 49%;background:transparent;border:0;border-radius:45%;touch-action:manipulation}
+.reef-button{position:absolute;top:max(92px,11%);right:var(--gutter);width:clamp(48px,13vw,60px);aspect-ratio:1;
+  background:var(--turtle) 23.5% -1% / 400% auto no-repeat,linear-gradient(#a2fff5,#29bcca);
+  border:2px solid white;border-radius:50%;box-shadow:0 3px 0 #067c97,0 5px 12px #042c5355;
+  touch-action:manipulation}
+.reef-button[aria-pressed="true"]{background:var(--glass);border:var(--rim);box-shadow:0 3px 7px #042c5324}
+.reef-button[aria-pressed="true"]::before{content:"×";color:white;font:32px/1 sans-serif}
+@media(max-height:500px){.reef-button{top:62px;width:44px}}
+.call:has(.bubble-bar:not([hidden])) .reef-button{visibility:hidden}
+.reef-view,.reef-view *{pointer-events:none}
+.turtle-hello{filter:drop-shadow(0 3px 4px #02467945);font-family:var(--font-display)}
+.turtle-hello path{fill-opacity:var(--bub-a,1)}
+.turtle-hello text{stroke:rgb(255 255 255 / var(--bub-h,0));stroke-width:3;paint-order:stroke fill}
 .call-top,.captions,.dock{position:relative;z-index:2;padding-left:max(var(--gutter),env(safe-area-inset-left,0px));padding-right:max(var(--gutter),env(safe-area-inset-right,0px))}
 .call-top,.bubble-bar{grid-area:1/1;align-self:start}
 .call-top{display:flex;align-items:center;gap:9px;padding-block:14px 25px;background:linear-gradient(#052543b8,transparent)}
@@ -357,7 +369,8 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 .friend .snow{animation:fall var(--d,8s) linear var(--w,0s) infinite}
 .friend .swim{animation:swim 14s linear infinite}
 .friend .fx{opacity:0;transition:opacity .25s;animation:floaty 1.8s ease-in-out infinite}
-.friend[data-face="love"] .fx-love,.friend[data-face="curious"] .fx-q,.friend[data-face="surprised"] .fx-bang,
+.friend[data-face="curious"] .fx-q{animation:question 1s ease-out}
+.friend[data-face="love"] .fx-love,.friend[data-face="surprised"] .fx-bang,
 .friend[data-face="proud"] .fx-star,.friend[data-face="laugh"] .fx-star,.friend[data-face="thinking"] .fx-dots,
 .friend[data-face="sleepy"] .fx-zzz{opacity:1}
 .friend .fx-dots circle{animation:dot 1.2s ease-in-out infinite}
@@ -376,6 +389,7 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 @keyframes fall{to{transform:translateY(740px)}}
 @keyframes swim{from{transform:translateX(-80px)}to{transform:translateX(480px)}}
 @keyframes floaty{50%{transform:translateY(-8px)}}
+@keyframes question{15%,60%{opacity:1}to{opacity:0;transform:translateY(-8px)}}
 @keyframes dot{0%,100%{opacity:.35}50%{opacity:1}}
 @keyframes ringpulse{0%{box-shadow:0 0 0 0 var(--v-glass)}100%{box-shadow:0 0 0 34px var(--v-clear)}}
 @keyframes wiggle{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
@@ -430,7 +444,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <ul class="friends" id="friendList"></ul>
     <details class="grown">
       <summary>
-        <strong>보호자께 <span class="ver">· 버전 16</span></strong>
+        <strong>보호자께 <span class="ver">· 버전 17</span></strong>
         <span class="status-toggle">통화 상태 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="guardian-note">친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</span>
         <span class="notice" id="noticeLine" role="status" hidden></span>
@@ -739,6 +753,47 @@ const ASK_PARENT = { face: "curious", say: "그건 엄마 아빠한테 같이 �
 const TRY_LATER = { face: "sleepy", say: "조금 뒤에 다시 말해 줄래?", promise: "" };
 const goodbye = promise => `우리 약속은 ${promise}! 또 만나!`;
 const WRAP_NOTE = `\n(약속한 통화 시간이 다 됐어. 오늘 이야기와 맞는 약속 하나를 열 글자 안팎으로 정해. 약속을 넣어 짧게 작별 인사를 해. 이렇게 답해: {"face":"love","say":"작별 인사","promise":"약속"})`;
+
+// React locally to a completed turn, never to partial speech recognition results.
+function showMe(text, live) {
+  const el = $("capMe");
+  el.hidden = !text; el.textContent = text; el.classList.toggle("live", !!live);
+  if (!text || live || call.friend?.id !== "mari" || !call.face) return;
+  const name = /거북|산호/.test(text) ? "reef" : /안녕|물고기/.test(text) ? "hello" : "";
+  if (name && !/무서|무섭|싫어|그만|보여\s*주지|다쳤|아파/.test(text)) {
+    call.face.cue = { name, time: performance.now() };
+  }
+}
+let capIdx = -1, capText = "";
+const mentionsReef = text => /거북|산호/.test(text) && /보여|볼까|인사|안녕/.test(text);
+function setCaption(text) {
+  // The live line can deliver only the friend's words. Don't restart a visit on every text fragment.
+  if (call.friend?.id === "mari" && call.face && !$("capMe").textContent
+      && mentionsReef(text) && !mentionsReef(capText)) {
+    call.face.cue = { name: "reef", time: performance.now() };
+  }
+  capText = text; capIdx = -1; $("capFriend").hidden = !text; revealCaption(0);
+}
+function revealCaption(i) {
+  if (i === capIdx) return; capIdx = i;
+  $("capSaid").textContent = capText.slice(0, i); $("capRest").textContent = capText.slice(i);
+}
+function callChips(id) {
+  return ["안녕!", ...(id === "mari" ? ["산호 보여 줘", "거북 할아버지 안녕!"] : []),
+    "오늘 뭐 했어?", "이야기 들려줘", "노래 불러 줘", "수수께끼 내 줘", "나 칭찬해 줘", "나 속상해", "잘 자!"];
+}
+function reefReply() {
+  const last = call.log[call.log.length - 1];
+  if (last?.who !== "me" || call.friend.id !== "mari") return;
+  const text = last.text.replace(/[\s.!?~]/g, "");
+  if (/^(마리야)?안녕(마리야)?$/.test(text))
+    return { face: "happy", say: "반가워, 친구야!", promise: "" };
+  if (!$("stage").querySelector(".reef-button")) return;
+  if (/^(마리야)?(산호|산호마을)(보여줘|보고싶어|구경하자)$/.test(text))
+    return { face: "happy", say: "여기가 우리 산호 마을이야!", promise: "" };
+  if (/^(마리야)?거북(이|할아버지)?(안녕|보여줘|불러줘|보고싶어|어디있어)$/.test(text))
+    return { face: "happy", say: "거북 할아버지, 안녕!", promise: "" };
+}
 
 /* ================= drawings ================= */
 function star(cx, cy, R, r, n, rot) {
@@ -1103,7 +1158,7 @@ function loadPortrait(face, id) {
       group.classList.add("portrait", id + "-portrait");
       finishLoading();
       face.drawPortrait = draw;
-      visit = addVisits(id, svg, actor, layers.portrait);
+      visit = addVisits(id, face, actor, layers.portrait);
     };
     image.setAttribute("href", picture(id, name));
   }
@@ -1154,8 +1209,110 @@ const HUGS = {
   },
 };
 
+const ease = t => .5 - .5 * Math.cos(Math.PI * Math.min(1, Math.max(0,t)));
+const REEF_SECONDS = 8.4;
+
+// Turn the camera toward the reef. Keep the same animated face in the corner
+// so the eyes and mouth still follow the call while Grandpa swims past.
+function addReef(svg, portrait, toggle) {
+  const stage = svg.parentElement;
+  const view = svgPart(svg, "g", { class: "reef-view", visibility: "hidden" });
+  svg.insertBefore(view, portrait);
+  const sea = svgPart(view, "image", { x: 0, y: 56, width: 400, height: 600 });
+  const turtle = svgPart(view, "g", { class: "turtle" });
+  const crop = svgPart(turtle, "clipPath", { id: "flipper-frame" });
+  svgPart(crop, "rect", { x: -120, y: -80, width: 240, height: 160 });
+  const frame = svgPart(turtle, "g", { "clip-path": "url(#flipper-frame)" });
+  // The top four poses wave and blink, the bottom four form a swimming stroke.
+  const sheet = svgPart(frame, "image", { width: 480, height: 640 });
+  let pose = -1;
+  function changePose(index) {
+    if (index === pose) return;
+    sheet.setAttribute("x", -120 - 240 * (index % 2));
+    sheet.setAttribute("y", -80 - 160 * Math.floor(index / 2));
+    pose = index;
+  }
+
+  const hi = svgPart(view, "g", { class: "turtle-hello", "text-anchor": "middle" });
+  svgPart(hi, "path", { fill: "white", d: "M-38 -25H38a16 16 0 0 1 16 16V9a16 16 0 0 1 -16 16H5L-5 35l-2 -10H-38a16 16 0 0 1 -16 -16V-9a16 16 0 0 1 16 -16Z" });
+  svgPart(hi, "text", { y: -7, fill: "#17655e", "font-size": 12 }).textContent = "거북 할아버지";
+  svgPart(hi, "text", { y: 15, fill: "#123e60", "font-size": 21 }).textContent = "안녕!";
+
+  const camera = svgPart(svg, "g");
+  svg.insertBefore(camera, portrait);
+  camera.append(portrait);
+  const mask = svgPart(svg, "clipPath", { id: "mari-window" });
+  const circle = svgPart(mask, "circle", { cx: 200, cy: 261 });
+  const rim = svgPart(camera, "circle", { cx: 200, cy: 261, fill: "none", stroke: "#fff", "stroke-width": 9 });
+
+  const btn = document.createElement("button");
+  btn.className = "reef-button";
+  btn.type = "button";
+  btn.style.setProperty("--turtle", `url("${picture("mari", "turtle")}")`);
+  btn.onclick = toggle;
+  function setOpen(open) {
+    btn.setAttribute("aria-pressed", String(open));
+    btn.setAttribute("aria-label", open ? "마리에게 돌아가기" : "산호 마을에서 거북 할아버지 만나기");
+    if (open) {
+      stage.style.setProperty("--scene", `url("${picture("mari", "reef")}")`);
+      view.removeAttribute("visibility");
+      camera.setAttribute("clip-path", "url(#mari-window)");
+    } else {
+      stage.style.setProperty("--scene", `url("${picture("mari", "portrait")}")`);
+      view.setAttribute("visibility", "hidden");
+      hi.setAttribute("visibility", "hidden");
+      camera.removeAttribute("clip-path");
+      camera.removeAttribute("transform");
+      rim.setAttribute("r", 0);
+    }
+  }
+  setOpen(false);
+  let pending = 2;
+  for (const [image, file] of [[sea, "reef"], [sheet, "turtle"]]) {
+    image.onload = () => {
+      if (--pending === 0 && svg.parentElement === stage) stage.append(btn);
+    };
+    image.onerror = () => view.remove();
+    image.setAttribute("href", picture("mari", file));
+  }
+
+  function draw(t, duration, quiet) {
+    const edge = Math.min(t, duration - t);
+    // Crop inside the portrait's edges before moving the circular window.
+    const p = quiet ? 1 : ease((edge - .29) / .49);
+    const radius = quiet ? 112 : 460 - 348 * ease(edge / .46);
+    circle.setAttribute("r", radius);
+    rim.setAttribute("r", radius - 4);
+    rim.setAttribute("stroke-width", 3 + 6*p);
+    camera.setAttribute("transform", `translate(${200 - 82*p} ${261 - 77*p}) scale(${1 - .68*p}) translate(-200 -261)`);
+    const pan = quiet ? .5 : ease(t / REEF_SECONDS);
+    sea.setAttribute("transform", `translate(${-4 - 32*pan} ${-23 + 13*pan}) scale(1.11)`);
+
+    const approach = quiet ? 1 : ease((t - 1.4) / 1.65);
+    const leave = quiet ? 0 : ease((t - 5.65) / 1.65);
+    const bob = quiet ? 0 : Math.sin(t * 3.5);
+    const x = 10 + 182 * approach + 238 * leave;
+    const y = 403 - 79 * approach - 85 * leave + 5 * bob;
+    const size = .34 + .68 * approach - .36 * leave;
+    turtle.setAttribute("transform", `translate(${x} ${y}) rotate(${bob*3 - 12*leave}) scale(${size})`);
+    const wave = quiet || (t >= 3 && t < 5.7);
+    hi.setAttribute("visibility", wave ? "visible" : "hidden");
+    hi.setAttribute("transform", `translate(226 ${181 + bob*2})`);
+    if (quiet) changePose(2);
+    else if (wave) {
+      const beat = (t - 3) % 1.16;
+      changePose(t > 5.5 || beat < .13 ? 0 : beat < .32 || beat > .93 ? 1 : beat > .54 && beat < .76 ? 3 : 2);
+    } else {
+      const stroke = [4, 5, 6, 7, 6, 5];
+      changePose(stroke[Math.floor(t * 6) % stroke.length]);
+    }
+  }
+  return { get ready() { return pending === 0; }, setOpen, draw };
+}
+
 // A brief visit uses the face clock, so it stops with the call and has no outstanding timers.
-function addVisits(id, svg, actor, base) {
+function addVisits(id, face, actor, base) {
+  const svg = face.svg;
   const stage = svg.parentElement;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const { frames, target } = HUGS[id];
@@ -1215,7 +1372,15 @@ function addVisits(id, svg, actor, base) {
   }
 
   let scene = "", last = "", start = 0, direction = 1, caught, position, queued = false;
+  let toured = false, reefEnd;
   let next = performance.now() + 1600 + Math.random() * 1800;
+  const reef = id === "mari" ? addReef(svg, actor.parentNode, () => {
+    face.cue = null;
+    const now = performance.now();
+    if (scene !== "reef") begin("reef", now);
+    else if (reduced.matches) finish(now);
+    else reefEnd = Math.min(reefEnd, (now - start) / 1000 + .8);
+  }) : null;
   function begin(name, now) {
     // A tap while the guest is greeting brings it directly into the friend's arms.
     caught = name === "hug" && scene === "hello" ? position : null;
@@ -1223,8 +1388,32 @@ function addVisits(id, svg, actor, base) {
     direction = name === "hug" || name === "hello" || Math.random() < .5 ? 1 : -1;
     svg.dataset.visit = name;
     hearts.classList.remove("burst");
+    if (name === "reef") {
+      toured = true;
+      reefEnd = REEF_SECONDS;
+      queued = false;
+      show(null);
+      guest.setAttribute("visibility", "hidden");
+      invite.hidden = true;
+      reef.setOpen(true);
+      reef.draw(0, reefEnd, reduced.matches);
+      return;
+    }
     hi.setAttribute("transform", `translate(${-direction * 12} 3) scale(.85)`);
     for (const pose of poses) pose.setAttribute("transform", `scale(${direction} 1)`);
+  }
+  function finish(now) {
+    if (scene === "reef") {
+      reef.setOpen(false);
+      invite.hidden = false;
+    }
+    guest.setAttribute("visibility", "hidden");
+    show(null);
+    hearts.classList.remove("burst");
+    delete svg.dataset.visit;
+    last = scene; scene = "";
+    next = now + (reef && !toured ? 4500 + Math.random() * 3000 : 8000 + Math.random() * 12500);
+    if (queued) { queued = false; begin("hug", now); }
   }
   invite.onclick = () => {
     if (!scene) begin(last === "hug" ? "hello" : "hug", performance.now());
@@ -1241,14 +1430,25 @@ function addVisits(id, svg, actor, base) {
     poses[1].style.display = wink ? "" : "none";
     hi.style.display = greet ? "" : "none";
   }
-  const ease = t => .5 - .5 * Math.cos(Math.PI * Math.min(1, Math.max(0,t)));
   return (now, mood) => {
-    if (pending) return false;
     const quiet = reduced.matches;
+    if (stage.parentElement.dataset.state === "ending") {
+      if (scene) { queued = false; finish(now); }
+      return false;
+    }
+    // A request may arrive while the optional illustrations are downloading.
+    const cue = face.cue;
+    if (cue && now - cue.time > 5000) face.cue = null;
+    else if (cue && (cue.name === "reef" ? reef?.ready : !pending)) {
+      face.cue = null;
+      if (scene !== cue.name && (cue.name === "reef" || !scene)) begin(cue.name, now);
+    }
+    if (pending && scene !== "reef") return false;
     if (!scene && now > next && !quiet && !["thinking","sad","sleepy"].includes(mood)) {
-      // The first pair introduces the guest, then vary the visit and the direction.
+      // Introduce the fish first, then show Mari's reef once per call.
       const choices = ["hello","hug","dart","peek"].filter(name => name !== last);
-      begin(!last ? "hello" : last === "hello" ? "hug" : pick(choices), now);
+      begin(!last ? "hello" : reef?.ready && !toured ? "reef"
+        : last === "hello" || last === "reef" ? "hug" : pick(choices), now);
     }
     if (!scene) {
       const wave = now - waveAt;
@@ -1256,15 +1456,13 @@ function addVisits(id, svg, actor, base) {
       return false;
     }
     const t = (now-start)/1000;
-    const duration = quiet ? 1.9 : scene === "hug" ? 5.2 : scene === "hello" ? 3.9 : 2.2;
+    const duration = scene === "reef" ? reefEnd : quiet ? 1.9 : scene === "hug" ? 5.2 : scene === "hello" ? 3.9 : 2.2;
     if (t >= duration) {
-      guest.setAttribute("visibility", "hidden");
-      show(null);
-      hearts.classList.remove("burst");
-      delete svg.dataset.visit;
-      last = scene; scene = "";
-      next = now + 8000 + Math.random() * 12500;
-      if (queued) { queued = false; begin("hug", now); }
+      finish(now);
+      return false;
+    }
+    if (scene === "reef") {
+      reef.draw(t, duration, quiet);
       return false;
     }
     if (scene === "hug") {
@@ -1665,16 +1863,6 @@ function setMode(m) {
 function show(id) {
   for (const s of ["scrHome", "scrSettings", "scrRing", "scrCall", "scrEnd"]) $(s).hidden = s !== id;
 }
-function showMe(text, live) {
-  const el = $("capMe");
-  el.hidden = !text; el.textContent = text; el.classList.toggle("live", !!live);
-}
-let capIdx = -1, capText = "";
-function setCaption(text) { capText = text; capIdx = -1; $("capFriend").hidden = !text; revealCaption(0); }
-function revealCaption(i) {
-  if (i === capIdx) return; capIdx = i;
-  $("capSaid").textContent = capText.slice(0, i); $("capRest").textContent = capText.slice(i);
-}
 
 /* ================= speaking ================= */
 function stopSpeaking() {
@@ -1958,6 +2146,8 @@ function offlineReply(wrap) {
     const pr = th.promise || pick(THEMES.filter((t) => t.promise)).promise;
     return { face: "love", say: goodbye(pr), promise: pr };
   }
+  const visit = reefReply();
+  if (visit) return visit;
   if (n % 3 === 1) return { face: "happy", say: th.story || pick(THEMES.filter((t) => t.story)).story, promise: "" };
   const [face, say] = OFFLINE[n % OFFLINE.length];
   return { face, say, promise: "" };
@@ -2077,7 +2267,7 @@ function startCall(f) {
   $("callTimer").textContent = "00:00"; $("callTimer").classList.remove("over");
   showMe("", false); setCaption("");
   const chips = $("chips"); chips.textContent = "";
-  for (const c of ["안녕!", "오늘 뭐 했어?", "이야기 들려줘", "노래 불러 줘", "수수께끼 내 줘", "나 칭찬해 줘", "나 속상해", "잘 자!"]) {
+  for (const c of callChips(f.id)) {
     const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = c;
     b.addEventListener("click", () => childSaid(c));
     chips.append(b);

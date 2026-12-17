@@ -78,6 +78,28 @@ const friends = { mari: '마리', songi: '송이', parang: '파랑이' };
       assert(trace.poses.includes('welcome.webp') && trace.poses.includes('hug.webp'), trace.poses.join(', '));
     }
 
+    async function checkQuestionMark() {
+      // Hold the expression as in a long call reply. Seek the effect so slow frames can't hide a failure.
+      for (const reducedMotion of ['no-preference', 'reduce']) {
+        await page.emulateMedia({ reducedMotion });
+        const [brief, later, again] = await page.locator('#stage svg.friend').evaluate(svg => {
+          const previous = svg.dataset.face;
+          svg.dataset.face = 'curious';
+          const mark = svg.querySelector('.fx-q');
+          const animations = mark.getAnimations();
+          const opacity = [350, 1400, 3400].map(time => {
+            for (const animation of animations) { animation.pause(); animation.currentTime = time; }
+            return Number(getComputedStyle(mark).opacity);
+          });
+          svg.dataset.face = previous;
+          return opacity;
+        });
+        if (reducedMotion === 'no-preference') assert(brief > .5, 'question mark never appeared');
+        assert.equal(later + again, 0, 'question mark lingered or repeated');
+      }
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+    }
+
     async function checkLayout(portrait) {
       await page.locator('#capSaid').evaluate(el => { el.textContent = '우리 같이 놀자. '.repeat(20); });
       for (const [width, height] of [[320, 568], [844, 390], [390, 844]]) {
@@ -132,6 +154,7 @@ const friends = { mari: '마리', songi: '송이', parang: '파랑이' };
       await page.waitForSelector('#scrCall[data-state="idle"]');
       // The frame which closes the mouth can arrive just after the state changes to idle.
       await portrait.locator('image[href*="mouth-"]:visible').first().waitFor({ state: 'hidden', timeout: 1500 });
+      if (id === 'mari') await checkQuestionMark();
       await checkLayout(portrait);
       await checkControls();
 

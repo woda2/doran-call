@@ -225,16 +225,6 @@ function setMode(m) {
 function show(id) {
   for (const s of ["scrHome", "scrSettings", "scrRing", "scrCall", "scrEnd"]) $(s).hidden = s !== id;
 }
-function showMe(text, live) {
-  const el = $("capMe");
-  el.hidden = !text; el.textContent = text; el.classList.toggle("live", !!live);
-}
-let capIdx = -1, capText = "";
-function setCaption(text) { capText = text; capIdx = -1; $("capFriend").hidden = !text; revealCaption(0); }
-function revealCaption(i) {
-  if (i === capIdx) return; capIdx = i;
-  $("capSaid").textContent = capText.slice(0, i); $("capRest").textContent = capText.slice(i);
-}
 
 /* ================= speaking ================= */
 function stopSpeaking() {
@@ -518,6 +508,8 @@ function offlineReply(wrap) {
     const pr = th.promise || pick(THEMES.filter((t) => t.promise)).promise;
     return { face: "love", say: goodbye(pr), promise: pr };
   }
+  const visit = reefReply();
+  if (visit) return visit;
   if (n % 3 === 1) return { face: "happy", say: th.story || pick(THEMES.filter((t) => t.story)).story, promise: "" };
   const [face, say] = OFFLINE[n % OFFLINE.length];
   return { face, say, promise: "" };
@@ -637,7 +629,7 @@ function startCall(f) {
   $("callTimer").textContent = "00:00"; $("callTimer").classList.remove("over");
   showMe("", false); setCaption("");
   const chips = $("chips"); chips.textContent = "";
-  for (const c of ["안녕!", "오늘 뭐 했어?", "이야기 들려줘", "노래 불러 줘", "수수께끼 내 줘", "나 칭찬해 줘", "나 속상해", "잘 자!"]) {
+  for (const c of callChips(f.id)) {
     const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = c;
     b.addEventListener("click", () => childSaid(c));
     chips.append(b);
