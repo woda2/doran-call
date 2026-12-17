@@ -20,25 +20,30 @@ try {
   }
 } catch (e) {}
 // The device voice turns tinny when pushed far from its own pitch, so each friend only leans a little.
-const TONE = { mari: 1.05, songi: 1.1, parang: 1 };
+const TONE = { mari: 1.05, songi: 1.1, parang: 1, santa: .91 };
 const VOICESTORE = "doran.voice.v1";
 voice.pick = "";
 try { voice.pick = localStorage.getItem(VOICESTORE) || ""; } catch (e) {}
 // id: a voice the guardian chose in settings; empty means the best one this device has.
-function findVoice(id) {
+function findVoice(id, friend) {
   const l = voice.list;
   if (!l.length) return null;
   if (id) { const v = l.find((x) => x.voiceURI === id || x.name === id); if (v) return v; }
+  if (friend.id === "santa") {
+    const warm = l.find(v => /남성|남자|\bmale\b|InJoon|인준/i.test(v.name));
+    if (warm) return warm;
+  }
   return l.find((v) => /premium|enhanced|natural|neural|고급|향상/i.test(v.name))
     || l.find((v) => /yuna|유나|sora|소라|google/i.test(v.name)) || l.find((v) => v.localService) || l[0];
 }
-function tryVoice() {
+const voiceSample = f => f.id === "santa" ? "허허, 산타 할아버지란다." : `안녕! 나는 ${f.name}야.`;
+function tryVoice(f) {
   if (!voice.synth) { $("voiceState").textContent = "이 브라우저는 소리를 못 내요."; return; }
   try {
     voice.synth.cancel();
-    const u = new SpeechSynthesisUtterance("안녕! 난 마리야.");
-    u.lang = "ko-KR"; u.rate = 1; u.pitch = TONE.mari;
-    const v = findVoice($("setVoice").value); if (v) u.voice = v;
+    const u = new SpeechSynthesisUtterance(voiceSample(f));
+    u.lang = "ko-KR"; u.rate = 1; u.pitch = TONE[f.id];
+    const v = findVoice($("setVoice").value, f); if (v) u.voice = v;
     voice.utter = u; voice.synth.speak(u);
   } catch (e) {}
 }
@@ -135,7 +140,10 @@ function elSuggest(list) {
   const g = (v) => String((v.labels || {}).gender || "").toLowerCase();
   const fem = list.filter((v) => g(v) === "female"), mal = list.filter((v) => g(v) === "male");
   const a = fem[0] || list[0], b = fem[1] || list.find((v) => v !== a) || a, c = mal[0] || list.find((v) => v !== a && v !== b) || a;
-  return { mari: a ? a.voice_id : "", songi: b ? b.voice_id : "", parang: c ? c.voice_id : "" };
+  const older = v => /old|senior|middle|중년|노년/i.test(v.labels?.age || "");
+  const korean = mal.filter(elKorean);
+  const santa = korean.find(older) || korean.find(v => v !== c) || korean[0] || mal.find(older) || mal[1] || mal[0];
+  return { mari: a ? a.voice_id : "", songi: b ? b.voice_id : "", parang: c ? c.voice_id : "", santa: santa?.voice_id || "" };
 }
 async function elListVoices(key) {
   const all = []; let token = "";
@@ -174,11 +182,11 @@ async function loadElVoices() {
 }
 async function tryElVoice(f) {
   const key = $("setElKey").value.trim(), id = $("elVoice_" + f.id).value;
-  if (!id || !key) { tryVoice(); return; }
+  if (!id || !key) { tryVoice(f); return; }
   unlockAudio();
   elNote("목소리를 만드는 중이에요.");
   try {
-    const url = await clip(id, `안녕! 난 ${f.name}야.`, key, $("setElModel").value === "quick" ? "quick" : "rich");
+    const url = await clip(id, voiceSample(f), key, $("setElModel").value === "quick" ? "quick" : "rich");
     const el = audioEl(); el.muted = false; el.src = url; await el.play();
     elNote("");
   } catch (e) { elNote(String((e && e.message) || e) + "."); }
@@ -260,7 +268,7 @@ function sayDevice(text, face) {
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "ko-KR"; u.rate = 1; u.pitch = TONE[call.friend.id] || 1;
-      const v = findVoice(voice.pick); if (v) u.voice = v;
+      const v = findVoice(voice.pick, call.friend); if (v) u.voice = v;
       let started = false;
       u.onstart = () => {
         if (done || voice.current !== finish) return;
@@ -455,6 +463,7 @@ const MANNER = {
   mari: "맑고 다정한 목소리로, 둘이 나란히 바다를 구경하듯 부드럽게",
   songi: "밝고 가볍게, 재미있는 걸 발견한 순간에만 톡 튀게",
   parang: "씩씩하고 장난스럽게, 웃음이 살짝 묻어나는 편안한 목소리로",
+  santa: "낮고 포근한 할아버지 목소리로, 옆에서 동화를 읽어 주듯 다정하게",
 };
 function buildRules(f, greeting, spoken) {
   const age = settings.age, n = settings.name.trim(), th = theme();
@@ -635,9 +644,10 @@ function ringStop() {
 
 function openRing(f) {
   ringFriend = f;
+  $("scrRing").dataset.ringing = f.id;
   $("ringPortrait").innerHTML = f.build("r", f.thumb);
   ringFace = new Face($("ringPortrait").firstElementChild, f.cfg);
-  $("ringName").textContent = f.name;
+  $("ringName").textContent = f.title || f.name;
   show("scrRing"); ringStart();
   cloud.fails = 0;
   if (useRealtime()) unlockAudio();
@@ -653,7 +663,7 @@ function startCall(f) {
   ear.silent = 0;
   $("stage").innerHTML = f.build("s", "0 56 400 600");
   call.face = new Face($("stage").firstElementChild, f.cfg);
-  $("callName").textContent = `${f.kind} ${f.name}`;
+  $("callName").textContent = f.title || `${f.kind} ${f.name}`;
   $("scrCall").querySelector(".id .sub").textContent = useRealtime() || (brain.api && !brain.off) ? "AI 이야기 친구" : "AI 꺼짐 · 준비된 말만 해요";
   $("callTimer").textContent = "00:00"; $("callTimer").classList.remove("over");
   showMe("", false); setCaption("");
@@ -856,7 +866,7 @@ function init() {
   $("btnSaveTop").addEventListener("click", saveAll);
   $("btnTestOa").addEventListener("click", () => oaProbe(FRIENDS[0]));
   for (const f of FRIENDS) $("oaTry_" + f.id).addEventListener("click", () => oaProbe(f));
-  $("btnTryVoice").addEventListener("click", tryVoice);
+  $("btnTryVoice").addEventListener("click", () => tryVoice(FRIENDS[0]));
   $("btnLoadVoices").addEventListener("click", loadElVoices);
   for (const f of FRIENDS) $("elTry_" + f.id).addEventListener("click", () => tryElVoice(f));
   $("btnTestKey").addEventListener("click", async () => {

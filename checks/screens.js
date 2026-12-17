@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 const site = 'https://example.test/doran-call/';
-const friends = { mari: '마리', songi: '송이', parang: '파랑이' };
+const friends = { mari: '마리', songi: '송이', parang: '파랑이', santa: '산타 할아버지' };
 
 (async () => {
   const browser = await chromium.launch();
@@ -50,21 +50,29 @@ const friends = { mari: '마리', songi: '송이', parang: '파랑이' };
           await card.tap();
           await screen('scrRing');
           assert((await page.innerText('#ringName')).includes(name));
+          assert(await page.locator('#btnAccept').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
           await avatar(page.locator('#ringPortrait'), id);
           await page.tap('#btnDecline');
           await screen('scrHome');
         }
       }
 
+      let santaVoice = 'ash';
       for (const [width, height] of [[320, 568], [844, 390], [390, 844]]) {
         await page.setViewportSize({ width, height });
         await page.goto(site + entry);
         await screen('scrHome');
         assert.equal(await page.evaluate(() => innerWidth), width);
-        assert.equal(await page.locator('.friend-card:visible').count(), 3);
+        assert.equal(await page.locator('.friend-card:visible').count(), Object.keys(friends).length);
         assert.ok(await page.locator('.friend-card').last().evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
         await page.tap('#btnSettings');
         await screen('scrSettings');
+        if (!entry) {
+          assert.equal(await page.locator('#elTry_santa').count(), 1);
+          assert.equal(await page.inputValue('#oaVoice_santa'), santaVoice);
+          santaVoice = 'ballad';
+          await page.selectOption('#oaVoice_santa', santaVoice);
+        }
         await page.tap('#btnSaveSettings');
         await screen('scrHome');
         await checkFriends();

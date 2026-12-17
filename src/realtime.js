@@ -7,7 +7,7 @@ const OAKEY = "doran.oakey.v1", OAVOICES = "doran.oavoices.v1", OAMODEL = "doran
 const OA_MODELS = { quick: ["gpt-realtime-2.1-mini", "gpt-realtime-mini"], smart: ["gpt-realtime-2.1", "gpt-realtime"] };
 const OA_VOICES = [["marin", "여자"], ["coral", "여자"], ["shimmer", "여자"], ["sage", "여자"], ["alloy", "중간"],
   ["cedar", "남자"], ["ash", "남자"], ["ballad", "남자"], ["echo", "남자"], ["verse", "남자"]];
-const OA_DEFAULT = { mari: "marin", songi: "coral", parang: "cedar" };
+const OA_DEFAULT = { mari: "marin", songi: "coral", parang: "cedar", santa: "ash" };
 const noModels = () => ({ quick: [], smart: [] });
 const oa = { key: "", size: "quick", voices: {}, found: noModels(), problem: "" };
 let oaSeen = { key: "", found: null }, oaProbing = false;
@@ -521,7 +521,7 @@ async function oaProbe(f) {
     try {
       open = await oaLine(line, key, f, { size, found, voice: $("oaVoice_" + f.id).value }, stream, {
         track: (s) => { const el = audioEl(); try { el.srcObject = s; el.muted = false; const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} },
-        open: () => { send(userText(`(목소리를 들어 보려고 해. 이 말만 해: "안녕! 나는 ${f.name}야. 만나서 반가워!")`)); send({ type: "response.create" }); },
+        open: () => { send(userText(`(목소리를 들어 보려고 해. 이 말만 해: "${voiceSample(f)} 만나서 반가워!")`)); send({ type: "response.create" }); },
         lost: () => { if (!done) fail(new Error("연결이 끊겼어요")); },
         event: (ev) => {
           if (ev.type === "response.done") {

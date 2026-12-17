@@ -131,7 +131,7 @@ async function check(browser, id, failures) {
   const browser = await chromium.launch();
   const failures = [];
   try {
-    for (const id of ['mari', 'songi', 'parang']) await check(browser, id, failures);
+    for (const id of ['mari', 'songi', 'parang', 'santa']) await check(browser, id, failures);
     assert.deepEqual(failures, []);
   } finally { await browser.close(); }
 })();

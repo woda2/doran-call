@@ -31,6 +31,7 @@ const keyFields = `
         <div class="elrow"><label for="oaVoice_mari">마리</label><select id="oaVoice_mari"></select><button class="secondary" id="oaTry_mari" type="button">들어 보기</button></div>
         <div class="elrow"><label for="oaVoice_songi">송이</label><select id="oaVoice_songi"></select><button class="secondary" id="oaTry_songi" type="button">들어 보기</button></div>
         <div class="elrow"><label for="oaVoice_parang">파랑이</label><select id="oaVoice_parang"></select><button class="secondary" id="oaTry_parang" type="button">들어 보기</button></div>
+        <div class="elrow"><label for="oaVoice_santa">산타</label><select id="oaVoice_santa"></select><button class="secondary" id="oaTry_santa" type="button">들어 보기</button></div>
       </div>
     </div>
     <div class="field">
@@ -56,6 +57,7 @@ const keyFields = `
         <div class="elrow"><label for="elVoice_mari">마리</label><select id="elVoice_mari"></select><button class="secondary" id="elTry_mari" type="button">들어 보기</button></div>
         <div class="elrow"><label for="elVoice_songi">송이</label><select id="elVoice_songi"></select><button class="secondary" id="elTry_songi" type="button">들어 보기</button></div>
         <div class="elrow"><label for="elVoice_parang">파랑이</label><select id="elVoice_parang"></select><button class="secondary" id="elTry_parang" type="button">들어 보기</button></div>
+        <div class="elrow"><label for="elVoice_santa">산타</label><select id="elVoice_santa"></select><button class="secondary" id="elTry_santa" type="button">들어 보기</button></div>
       </div>
     </div>
     <div class="field">
