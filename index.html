@@ -180,6 +180,8 @@ body:has(.home:not([hidden]),.ring:not([hidden])){
   padding:0;gap:0;overflow:hidden;background:var(--v-bg);color:white;
   --glass:rgba(8,43,78,.55);--rim:1.5px solid #ffffff85;--gutter:clamp(12px,4vw,20px)}
 .stage{position:absolute;inset:0;overflow:hidden}
+.stage .connecting{background:var(--scene) center/cover;transform:scale(1.045);transform-origin:50% 38%}
+.stage .connecting>*{opacity:0}
 .invite{position:absolute;inset:21% 13% 49%;background:transparent;border:0;border-radius:45%;touch-action:manipulation}
 .call-top,.captions,.dock{position:relative;z-index:2;padding-left:max(var(--gutter),env(safe-area-inset-left,0px));padding-right:max(var(--gutter),env(safe-area-inset-right,0px))}
 .call-top,.bubble-bar{grid-area:1/1;align-self:start}
@@ -272,8 +274,8 @@ body:has(.home:not([hidden]),.ring:not([hidden])){
   .call[data-mode="type"] .dock{gap:4px;padding-block:5px}
 }
 @media(min-aspect-ratio:2/3){
-  .stage:has(.portrait)::before{content:"";position:absolute;inset:-24px;background:var(--scene) center/cover;filter:blur(16px) brightness(.76)}
-  .stage:has(.portrait) svg{position:relative;max-width:67dvh;margin:auto;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+  .stage:has(.portrait,.connecting)::before{content:"";position:absolute;inset:-24px;background:var(--scene) center/cover;filter:blur(16px) brightness(.76)}
+  .stage:has(.portrait,.connecting) svg{position:relative;max-width:67dvh;margin:auto;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
 }
 @media(max-height:500px){
   .call-top{padding-block:7px}
@@ -316,7 +318,6 @@ body:has(.home:not([hidden]),.ring:not([hidden])){
   69%{transform:translate(-10px,7px) scale(1.05)}
 }
 .guest-hello{filter:drop-shadow(0 2px 3px #104d7f55)}
-.hug-pose{transition:opacity .12s}
 .guest-hello path{fill-opacity:var(--bub-a,1)}
 .guest-hello text{stroke:rgb(255 255 255 / var(--bub-h,0));stroke-width:3px;paint-order:stroke fill}
 .guest-hearts path{opacity:0;transform-box:fill-box;transform-origin:center}
@@ -328,7 +329,7 @@ body:has(.home:not([hidden]),.ring:not([hidden])){
   100%{opacity:0;transform:translate(3px,-108px) rotate(15deg) scale(.65)}
 }
 @media(prefers-reduced-motion:reduce){
-  .call .actor,.call .hug-pose,.call .guest-hearts.burst path,.call .mic::before,.call .fx-dots circle{animation:none!important;transition:none;rotate:none!important;scale:none!important}
+  .call .actor,.call .guest-hearts.burst path,.call .mic::before,.call .fx-dots circle{animation:none!important;transition:none;rotate:none!important;scale:none!important}
 }
 
 /* ---------- end ---------- */
@@ -429,7 +430,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <ul class="friends" id="friendList"></ul>
     <details class="grown">
       <summary>
-        <strong>보호자께 <span class="ver">· 버전 15</span></strong>
+        <strong>보호자께 <span class="ver">· 버전 16</span></strong>
         <span class="status-toggle">통화 상태 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="guardian-note">친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</span>
         <span class="notice" id="noticeLine" role="status" hidden></span>
@@ -685,20 +686,20 @@ function readBubbleForm() {
 
 const THEMES = [
   { id: "free", label: "자유롭게" },
-  { id: "teeth", label: "양치하기", promise: "자기 전에 치카치카 양치하기", guide: "밥 먹은 뒤와 자기 전에 이를 닦는 것",
-    story: "나는 자기 전에 꼭 치카치카 이를 닦아. 그러면 이가 반짝반짝해져. 너도 오늘 밤에 닦을 거지?" },
-  { id: "tidy", label: "정리하기", promise: "놀고 난 장난감 제자리에 두기", guide: "놀고 난 뒤 장난감을 제자리에 두는 것",
-    story: "나는 놀고 나서 장난감을 제자리에 뒀어. 그랬더니 다음에 찾기가 참 쉬웠어. 너도 해 볼래?" },
-  { id: "share", label: "나눠 쓰기", promise: "친구와 사이좋게 나눠 쓰기", guide: "친구와 나눠 쓰고 차례를 기다리는 것",
-    story: "나는 어제 친구랑 간식을 나눠 먹었어. 같이 먹으니까 더 맛있었어. 너는 누구랑 나눠 먹고 싶어?" },
-  { id: "food", label: "골고루 먹기", promise: "채소도 한 입 먹어 보기", guide: "채소와 여러 음식을 골고루 먹어 보는 것",
-    story: "나는 오늘 처음 보는 반찬을 한 입 먹어 봤어. 생각보다 맛있었어! 너는 오늘 뭐 먹었어?" },
-  { id: "sleep", label: "일찍 자기", promise: "일찍 코 자고 쑥쑥 크기", guide: "밤에 일찍 잠자리에 드는 것",
-    story: "나는 일찍 자면 아침에 힘이 불끈 나. 푹 자면 키도 쑥쑥 큰대. 너도 오늘 일찍 잘 거야?" },
-  { id: "greet", label: "인사하기", promise: "만나면 먼저 인사하기", guide: "만나면 먼저 인사하고, 고마워와 미안해를 말하는 것",
-    story: "나는 오늘 친구한테 먼저 안녕 하고 인사했어. 친구가 활짝 웃어 줬어. 너도 오늘 인사했어?" },
+  { id: "teeth", label: "양치하기", promise: "자기 전에 이 닦기", guide: "밥 먹은 뒤와 자기 전에 이를 닦는 것",
+    story: "치카치카 이를 닦았어. 이가 반짝반짝해!" },
+  { id: "tidy", label: "정리하기", promise: "장난감 제자리에 두기", guide: "놀고 난 뒤 장난감을 제자리에 두는 것",
+    story: "장난감을 제자리에 뒀어. 찾기 쉬워!" },
+  { id: "share", label: "나눠 쓰기", promise: "친구랑 나눠 쓰기", guide: "친구와 나눠 쓰고 차례를 기다리는 것",
+    story: "친구랑 색연필을 나눠 썼어." },
+  { id: "food", label: "골고루 먹기", promise: "채소 한 입 먹기", guide: "채소와 여러 음식을 골고루 먹어 보는 것",
+    story: "당근을 한 입 먹었어. 아삭아삭해!" },
+  { id: "sleep", label: "일찍 자기", promise: "일찍 자기", guide: "밤에 일찍 잠자리에 드는 것",
+    story: "어제 일찍 잤어. 오늘 힘이 나!" },
+  { id: "greet", label: "인사하기", promise: "먼저 인사하기", guide: "만나면 먼저 인사하고, 고마워와 미안해를 말하는 것",
+    story: "먼저 인사했어. 친구가 활짝 웃었어!" },
   { id: "wash", label: "손 씻기", promise: "밖에서 오면 손 씻기", guide: "밖에서 돌아오면 손을 깨끗이 씻는 것",
-    story: "나는 밖에서 놀고 오면 손을 뽀득뽀득 씻어. 그러면 기분도 깨끗해져. 너도 손 잘 씻지?" },
+    story: "집에 와서 손을 뽀득뽀득 씻었어." },
 ];
 const theme = () => THEMES.find((t) => t.id === settings.theme) || THEMES[0];
 if (!THEMES.some((t) => t.id === settings.theme)) settings.theme = "free";
@@ -710,6 +711,34 @@ function callName() {
   if (c < 0 || c > 11171) return n;
   return n + (c % 28 ? "아" : "야");
 }
+
+// Shared by live voice, the device voices and the source preview.
+function conversationRules(age) {
+  const length = age <= 4 ? "열" : age <= 6 ? "열다섯" : "스무";
+  return [
+    `[말하는 법]`,
+    `- ${age}살 아이가 바로 알아듣는 쉬운 우리말을 써. 다정한 반말로 말하고 어려운 낱말, 한자말, 영어, 줄임말은 피해.`,
+    `- 보통 한 문장, 길어도 짧은 두 문장만 말해. 한 문장은 ${length} 글자 안팎으로 해. 안전을 위해 꼭 해야 하는 말은 길어도 줄이지 마.`,
+    `- 아이가 물어보면 그 물음에 먼저 쉬운 말로 바로 답해 줘. "왜?"에는 까닭 하나만 알려 줘.`,
+    `- 아이가 한 말을 그대로 따라 하거나 같은 감탄사를 되풀이하지 마. 아이가 꺼낸 이야기를 이어 가.`,
+    `- 물음은 꼭 필요할 때만, 많아도 두 번에 한 번쯤 해. 대답에 억지로 물음을 붙이지 마.`,
+    `- 한 번에 쉬운 물음 하나만 하고 아이의 답을 기다려. "응", "아니", "몰라"라고 해도 같은 걸 또 묻지 마.`,
+    `- 이야기는 한 번에 한 장면씩 짧게 나눠 들려줘. 아이가 대답하면 이어 가.`,
+  ];
+}
+const OFFLINE = [
+  ["happy", "조금 더 들려줄래?"],
+  ["curious", "그다음엔 어떻게 됐어?"],
+  ["proud", "혼자 해 봤구나!"],
+  ["love", "얘기해 줘서 고마워."],
+  ["curious", "오늘 뭐가 재밌었어?"],
+  ["happy", "난 네 얘기가 좋아."],
+];
+const AGAIN = { face: "curious", say: "다시 말해 줄래?", promise: "" };
+const ASK_PARENT = { face: "curious", say: "그건 엄마 아빠한테 같이 물어보자.", promise: "" };
+const TRY_LATER = { face: "sleepy", say: "조금 뒤에 다시 말해 줄래?", promise: "" };
+const goodbye = promise => `우리 약속은 ${promise}! 또 만나!`;
+const WRAP_NOTE = `\n(약속한 통화 시간이 다 됐어. 오늘 이야기와 맞는 약속 하나를 열 글자 안팎으로 정해. 약속을 넣어 짧게 작별 인사를 해. 이렇게 답해: {"face":"love","say":"작별 인사","promise":"약속"})`;
 
 /* ================= drawings ================= */
 function star(cx, cy, R, r, n, rot) {
@@ -947,17 +976,17 @@ const FRIENDS = [
   { id: "mari", name: "마리", kind: "인어 공주", intro: "바닷속 산호 마을에 살아요", voice: "airy", pitch: 1.35, thumb: "100 150 200 200",
     persona: "깊은 바닷속 산호 마을에 사는 상냥한 인어 공주야. 예쁜 조개 모으기와 노래 지어 부르기를 좋아하고, 물고기 친구들을 잘 챙겨.",
     world: "조개, 산호, 물고기 친구, 거북 할아버지, 파도",
-    greet: (c) => `안녕, ${c}! 나는 바닷속에 사는 인어 마리야. 전화 받아 줘서 정말 기뻐! 오늘은 뭐 하고 놀았어?`,
+    greet: (c) => `안녕, ${c}! 난 마리야.`,
     build: buildMari, cfg: CFG_MARI },
   { id: "songi", name: "송이", kind: "꼬마 펭귄", intro: "하얀 눈 마을에 살아요", voice: "rounded", pitch: 1.6, thumb: "85 140 230 230",
     persona: "하얀 눈 마을에 사는 씩씩한 꼬마 펭귄이야. 눈썰매 타기와 눈사람 만들기를 좋아하고, 넘어져도 툭툭 털고 다시 일어나.",
     world: "눈사람, 눈썰매, 얼음집, 물개 친구, 별빛",
-    greet: (c) => `${c}, 안녕! 나는 눈 마을에 사는 펭귄 송이야. 뒤뚱뒤뚱 달려와서 전화했어! 오늘 기분은 어때?`,
+    greet: (c) => `안녕, ${c}! 난 송이야.`,
     build: buildSongi, cfg: CFG_SONGI },
   { id: "parang", name: "파랑이", kind: "꼬마 상어", intro: "반짝이는 얕은 바다에 살아요", voice: "glassy", pitch: 1.1, thumb: "80 150 240 240",
     persona: "반짝이는 얕은 바다에 사는 장난꾸러기 꼬마 상어야. 튼튼한 이가 자랑이고, 헤엄치기 시합과 숨바꼭질을 좋아해. 씩씩해 보여도 마음이 여리고 친구를 아껴.",
     world: "미역 숲, 꽃게 친구, 문어 아저씨, 모래성, 헤엄치기 시합",
-    greet: (c) => `${c}, 안녕! 나는 꼬마 상어 파랑이야. 슝슝 헤엄쳐서 왔어! 오늘 제일 재미있었던 게 뭐야?`,
+    greet: (c) => `안녕, ${c}! 난 파랑이야.`,
     build: buildParang, cfg: CFG_PARANG },
 ];
 
@@ -1008,11 +1037,13 @@ const PORTRAITS = {
   parang: { eyes: [256,394,512,260], mouth: [384,652,256,168], guest: "물고기" },
 };
 function picture(id, name) { return `assets/${id}/${name}.webp`; }
+const REQUIRED_LAYERS = ["portrait", "eyes-closed", "mouth-open"];
 function layersFor(id) {
   const { eyes, think = eyes, mouth } = PORTRAITS[id];
   return {
-    portrait: [0,0,1024,1536], "eyes-half": eyes, "eyes-closed": eyes,
-    "mouth-small": mouth, "mouth-open": mouth, "mouth-round": mouth,
+    portrait: [0,0,1024,1536], "eyes-closed": eyes, "mouth-open": mouth,
+    "eyes-soft": eyes, "eyes-half": eyes, "eyes-near": eyes,
+    "mouth-part": mouth, "mouth-small": mouth, "mouth-mid": mouth, "mouth-round": mouth,
     "eyes-think": think,
   };
 }
@@ -1036,19 +1067,33 @@ function svgPart(parent, tag, attrs = {}) {
 }
 function loadPortrait(face, id) {
   const svg = face.svg;
+  // Show the portrait preloaded while ringing, even before SVG image events arrive.
+  svg.parentElement.style.setProperty("--scene", `url("${picture(id, "portrait")}")`);
+  svg.classList.add("connecting");
+  const fallback = setTimeout(() => svg.classList.remove("connecting"), 1600);
+  function finishLoading() {
+    clearTimeout(fallback);
+    svg.classList.remove("connecting");
+  }
   const group = svgPart(svg, "g", { transform: "translate(0 56) scale(0.390625)", opacity: 0 });
   const actor = svgPart(group, "g", { class: "actor" });
-  const layers = {}, records = Object.entries(layersFor(id));
-  let pending = records.length, eyes, mouth, visit;
+  const layers = {};
+  let pending = REQUIRED_LAYERS.length, eyes, mouth, visit, smileLids = 1;
 
-  // Leave the animated vector face intact until the full set is ready.
-  for (const [name, [x, y, width, height]] of records) {
-    const image = svgPart(actor, "image", { x, y, width, height });
-    layers[name] = image;
-    if (name !== "portrait") image.style.display = "none";
-    image.onerror = () => group.remove();
+  // The face only needs the portrait, a blink and an open mouth to start talking.
+  for (const [name, [x, y, width, height]] of Object.entries(layersFor(id))) {
+    const required = REQUIRED_LAYERS.includes(name);
+    const image = svgPart(actor, "image", { x, y, width, height, opacity: 0 });
+    image.onerror = () => {
+      if (!required) return image.remove();
+      group.remove();
+      finishLoading();
+    };
     image.onload = () => {
-      if (--pending || !group.isConnected) return;
+      if (name !== "portrait") image.style.display = "none";
+      image.removeAttribute("opacity");
+      layers[name] = image;
+      if (!required || --pending || !group.isConnected) return;
       const glints = svg.querySelector(".twinkle")?.parentNode;
       // Keep foreground effects out of the character's eyes and mouth.
       const flakes = [...svg.querySelectorAll(".snow,.bubble")].filter(node =>
@@ -1056,7 +1101,7 @@ function loadPortrait(face, id) {
       svg.replaceChildren(group, ...flakes, ...(glints ? [glints] : []), ...svg.querySelectorAll(".fx"));
       group.removeAttribute("opacity");
       group.classList.add("portrait", id + "-portrait");
-      svg.parentElement.style.setProperty("--scene", `url("${picture(id, "portrait")}")`);
+      finishLoading();
       face.drawPortrait = draw;
       visit = addVisits(id, svg, actor, layers.portrait);
     };
@@ -1068,27 +1113,65 @@ function loadPortrait(face, id) {
     if (prev) prev.style.display = "none";
     if (next) next.style.display = "";
   }
-  function draw(now, blink, open, width) {
+  function draw(now, blink, open, width, dt) {
     const mood = svg.dataset.face;
     const snuggling = visit(now, mood);
     const smile = snuggling || (["love", "laugh", "proud"].includes(mood) && now - face.emotionAt < 540);
     const lookingUp = mood === "thinking" || now < face.thinkUntil || svg.dataset.visit === "dart"
       || (mood === "curious" && now - face.emotionAt < 1050);
-    const lids = blink < .38 || smile ? layers["eyes-closed"] : blink < .83 ? layers["eyes-half"]
+    // Eyelids ease back open after a smile. A regular blink may interrupt it.
+    smileLids = Math.max(0, Math.min(1, smileLids + (smile ? -dt/95 : dt/145)));
+    const gap = Math.min(blink, smileLids);
+    const lids = gap < .18 ? layers["eyes-closed"]
+      : gap < .36 ? layers["eyes-near"] || layers["eyes-closed"]
+      : gap < .62 ? layers["eyes-half"] : gap < .87 ? layers["eyes-soft"]
       : lookingUp ? layers["eyes-think"] : null;
-    const lips = open < .16 ? null : width < .38 ? layers["mouth-round"]
-      : open < .46 ? layers["mouth-small"] : layers["mouth-open"];
+    const lips = open < .08 ? null : open < .21 ? layers["mouth-part"]
+      : width < .38 && layers["mouth-round"] ? layers["mouth-round"]
+      : open < .41 && layers["mouth-small"] ? layers["mouth-small"]
+      : open < .61 && layers["mouth-mid"] ? layers["mouth-mid"] : layers["mouth-open"];
     swap(eyes, lids); swap(mouth, lips);
     eyes = lids; mouth = lips;
   }
 }
 
+// The last stretch of the guest's path lines up with the first drawing of it in the arms.
+// Each row is [time in seconds, pose, guest already in the drawing].
+const HUGS = {
+  mari: {
+    target: [184, 460, 1.55],
+    frames: [[.50,"lower"], [.60,"reach"], [.70,"welcome"], [.81,"palms"],
+      [1.01,"catch",true], [1.15,"lift",true], [1.27,"hug",true]],
+  },
+  songi: {
+    target: [159, 448, 1.93],
+    frames: [[.50,"hello"], [.59,"lower"], [.68,"reach"], [.78,"welcome"], [.92,"palms"],
+      [1.01,"catch",true], [1.20,"hug",true]],
+  },
+  parang: {
+    target: [192, 435, 1.40],
+    frames: [[.56,"hello"], [.68,"reach"], [.80,"welcome"], [1.01,"catch",true], [1.20,"hug",true]],
+  },
+};
+
 // A brief visit uses the face clock, so it stops with the call and has no outstanding timers.
 function addVisits(id, svg, actor, base) {
   const stage = svg.parentElement;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const hug = svgPart(actor, "image", { class: "hug-pose", x: 0, y: 704, width: 1024, height: 832, opacity: 0 });
-  actor.insertBefore(hug, base.nextSibling);
+  const { frames, target } = HUGS[id];
+  const arms = svgPart(actor, "g", { class: "arms" });
+  actor.insertBefore(arms, base.nextSibling);
+  const drawings = {};
+  let current;
+  // A frame with the guest replaces the free-moving guest in the same paint.
+  // Never cross-fade: it makes the original hand show through the hug.
+  function show(name) {
+    const drawing = drawings[name];
+    if (drawing === current) return;
+    if (current) current.setAttribute("opacity", 0);
+    if (drawing) drawing.setAttribute("opacity", 1);
+    current = drawing;
+  }
   const guest = svgPart(svg, "g", { class: "guest", visibility: "hidden" });
   const poses = ["visitor", "wave"].map(() => svgPart(guest, "image", {
     x: -82, y: -44, width: 164, height: 88
@@ -1107,23 +1190,37 @@ function addVisits(id, svg, actor, base) {
   const invite = document.createElement("button");
   invite.type = "button"; invite.className = "invite";
   invite.setAttribute("aria-label", PORTRAITS[id].guest + " 친구 부르기");
-  let pending = 3;
-  for (const [i, image] of [...poses, hug].entries()) {
-    // Optional scenes never delay the face or break lip sync on a slow connection.
+  const files = { visitor: poses[0], wave: poses[1] };
+  const names = new Set(["hello", ...frames.map(row => row[1])]);
+  if (id === "songi") names.add("lift");
+  for (const name of names) {
+    // Parang's shorter crop keeps the dorsal fin clear of both the mouth and the caption.
+    const height = id === "parang" && (name === "hug" || name === "catch") ? 1024 * 384/640
+      : name === "hug" ? 832 : 768;
+    files[name] = svgPart(arms, "image", { x: 0, y: 704, width: 1024, height, opacity: 0 });
+  }
+  let pending = 3, waveAt = Infinity;
+  for (const [name, image] of Object.entries(files)) {
+    const required = ["visitor", "wave", "hug"].includes(name);
     image.onload = () => {
-      if (--pending === 0 && svg.parentElement === stage) stage.append(invite);
+      if (names.has(name)) drawings[name] = image;
+      if (name === "hello") waveAt = performance.now() + 180;
+      if (required && --pending === 0 && svg.parentElement === stage) stage.append(invite);
     };
-    image.onerror = () => { guest.remove(); hug.remove(); hearts.remove(); };
-    image.setAttribute("href", picture(id, ["visitor", "wave", "hug"][i]));
+    image.onerror = () => {
+      if (!required) return image.remove();
+      guest.remove(); arms.remove(); hearts.remove();
+    };
+    image.setAttribute("href", picture(id, name));
   }
 
-  let scene = "", last = "", start = 0, direction = 1, caught = false;
+  let scene = "", last = "", start = 0, direction = 1, caught, position, queued = false;
   let next = performance.now() + 1600 + Math.random() * 1800;
   function begin(name, now) {
     // A tap while the guest is greeting brings it directly into the friend's arms.
-    caught = name === "hug" && scene === "hello" && now-start > 850 && now-start < 2720;
-    scene = name; start = now - (caught ? 650 : 0);
-    if (!caught) direction = name === "hug" || Math.random() < .5 ? 1 : -1;
+    caught = name === "hug" && scene === "hello" ? position : null;
+    scene = name; start = now - (caught ? 450 : 0);
+    direction = name === "hug" || name === "hello" || Math.random() < .5 ? 1 : -1;
     svg.dataset.visit = name;
     hearts.classList.remove("burst");
     hi.setAttribute("transform", `translate(${-direction * 12} 3) scale(.85)`);
@@ -1131,11 +1228,13 @@ function addVisits(id, svg, actor, base) {
   }
   invite.onclick = () => {
     if (!scene) begin(last === "hug" ? "hello" : "hug", performance.now());
-    else if (scene !== "hug") begin("hug", performance.now());
-    else hearts.classList.add("burst");
+    else if (scene === "hello" && performance.now() - start < 2720) begin("hug", performance.now());
+    else if (scene !== "hug") queued = true;
+    else if (!reduced.matches) hearts.classList.add("burst");
   };
 
   function swim(x, y, angle, scale, wink, greet) {
+    position = [x, y, angle, scale];
     guest.setAttribute("visibility", "visible");
     guest.setAttribute("transform", `translate(${200 + direction*(x-200)} ${y}) rotate(${direction*angle}) scale(${scale})`);
     poses[0].style.display = wink ? "none" : "";
@@ -1145,38 +1244,52 @@ function addVisits(id, svg, actor, base) {
   const ease = t => .5 - .5 * Math.cos(Math.PI * Math.min(1, Math.max(0,t)));
   return (now, mood) => {
     if (pending) return false;
-    if (!scene && now > next && !reduced.matches && !["thinking","sad","sleepy"].includes(mood)) {
+    const quiet = reduced.matches;
+    if (!scene && now > next && !quiet && !["thinking","sad","sleepy"].includes(mood)) {
       // The first pair introduces the guest, then vary the visit and the direction.
       const choices = ["hello","hug","dart","peek"].filter(name => name !== last);
       begin(!last ? "hello" : last === "hello" ? "hug" : pick(choices), now);
     }
-    if (!scene) return false;
+    if (!scene) {
+      const wave = now - waveAt;
+      show(!quiet && ((wave >= 0 && wave < 200) || (wave >= 380 && wave < 590)) ? "hello" : null);
+      return false;
+    }
     const t = (now-start)/1000;
-    const quiet = reduced.matches;
     const duration = quiet ? 1.9 : scene === "hug" ? 5.2 : scene === "hello" ? 3.9 : 2.2;
     if (t >= duration) {
       guest.setAttribute("visibility", "hidden");
-      hug.setAttribute("opacity", 0);
+      show(null);
       hearts.classList.remove("burst");
       delete svg.dataset.visit;
       last = scene; scene = "";
       next = now + 8000 + Math.random() * 12500;
+      if (queued) { queued = false; begin("hug", now); }
       return false;
     }
     if (scene === "hug") {
-      const held = quiet || (t >= 1.1 && t < 4.05);
-      hug.setAttribute("opacity", held ? 1 : 0);
+      // Play the same poses in reverse to let go. Skip individual missing frames.
+      const age = quiet ? Infinity : Math.min(t, duration - t);
+      let name, held;
+      for (const [at, pose, includesGuest] of frames) {
+        if (age < at) break;
+        if (drawings[pose]) { name = pose; held = includesGuest; }
+      }
+      if (id === "songi" && !quiet && t >= 1.54 && t < 2.48 && drawings.lift) name = "lift";
+      show(name);
       if (held) {
         guest.setAttribute("visibility", "hidden");
-        if (!quiet) hearts.classList.add("burst");
+        if (!quiet && name === "hug") hearts.classList.add("burst");
       } else {
-        const enter = t < 1.1, from = caught ? 140 : -72;
-        const p = enter ? ease(caught ? (t-.65)/.45 : t/1.15) : ease((t-4)/1.22);
-        const cx = 200 - direction*(id === "mari" ? 30 : 8);
-        swim(enter ? from + (cx-from)*p : cx+(470-cx)*p, 412 + (enter ? 22 : -15)*Math.sin(p*Math.PI),
-          (enter ? 12 : -16)*Math.sin(p*Math.PI), 1.2, false, false);
+        const enter = t < duration / 2;
+        const [x, y, angle, size] = enter ? caught || [-75,410,0,.85] : [475,386,0,.86];
+        const [cx, cy, scale] = target;
+        const p = ease(enter && caught ? (age-.45)/.56 : age/1.01);
+        const arc = Math.sin(p*Math.PI);
+        swim(x+(cx-x)*p, y+(cy-y)*p + (enter ? 10 : -18)*arc,
+          angle*(1-p) + (enter ? 8 : -12)*arc, size+(scale-size)*p, false, false);
       }
-      return held && t < 2.15;
+      return held && t > 1.2 && t < 2.25;
     }
     if (scene === "peek") {
       // A shy peek from the side, a second little hop, then back the same way.
@@ -1214,7 +1327,7 @@ class Face {
     if (holder.matches(".thumb, #ringPortrait, #bubblePic")) loadAvatar(svg, id);
     if (holder.id === "ringPortrait") {
       // Only preload the larger images for the friend who is calling.
-      for (const name of Object.keys(layersFor(id))) new Image().src = picture(id, name);
+      for (const name of REQUIRED_LAYERS) new Image().src = picture(id, name);
     }
     if (holder.id === "stage") loadPortrait(this, id);
   }
@@ -1232,10 +1345,11 @@ class Face {
     for (const key of LERP) c[key] += (t[key] - c[key]) * k;
     if (now > this.nextBlink) { this.blinkT = now; this.nextBlink = now + 1800 + Math.random() * 3200; }
     const bt = now - this.blinkT;
-    const bk = bt < 150 ? 0.08 + 0.92 * (Math.abs(bt - 75) / 75) : 1;
+    const bk = this.drawPortrait ? Math.min(1, Math.max(0, 1 - bt / 86, (bt - 118) / 130))
+      : bt < 150 ? 0.08 + 0.92 * (Math.abs(bt - 75) / 75) : 1;
     const mo = ls ? ls.o : c.o, mw = ls ? ls.w : c.w, ms = ls ? c.s * 0.55 : c.s;
     this.mo += (mo - this.mo) * km; this.mw += (mw - this.mw) * km; this.ms += (ms - this.ms) * k;
-    if (this.drawPortrait) this.drawPortrait(now, bk * c.sy, ls ? this.mo : 0, this.mw);
+    if (this.drawPortrait) this.drawPortrait(now, bk * c.sy, ls ? this.mo : 0, this.mw, dt);
     else this.apply(bk);
   }
   apply(bk) {
@@ -1526,8 +1640,8 @@ let typedOnce = false, ringFace = null, ringFriend = null;
 const audio = { ctx: null, id: 0 };
 
 const HINTS = {
-  idle: () => ($("scrCall").dataset.mode === "voice" ? "노란 버튼을 누르고 말해요" : "하고 싶은 말을 써서 보내요"),
-  listening: () => "듣고 있어요. 말해 보세요",
+  idle: () => ($("scrCall").dataset.mode === "voice" ? "노란 버튼을 누르고 말해요" : "글로 써서 보내요"),
+  listening: () => "듣고 있어요",
   thinking: () => `${call.friend.name}가 생각하고 있어요`,
   speaking: () => `${call.friend.name}가 말하고 있어요`,
   ending: () => "인사하고 있어요",
@@ -1766,7 +1880,6 @@ function onMic() {
 const MANNER = { mari: "맑고 상냥한 언니처럼, 노래하듯 부드럽게", songi: "통통 튀고 귀엽게, 신이 나서 살짝 들뜬 듯이", parang: "씩씩하고 장난기 있게, 힘차고 시원시원하게" };
 function buildRules(f, greeting, spoken) {
   const age = settings.age, n = settings.name.trim(), th = theme();
-  const len = age <= 4 ? "한 문장은 열 글자 안팎으로 아주 짧게" : age <= 6 ? "한 문장은 열다섯 글자 안팎으로 짧게" : "한 문장은 스무 글자 안팎으로";
   return [
     `너는 지금 어린이와 영상통화를 하는 이야기 속 친구 "${f.name}"야. ${f.persona}`,
     `네가 사는 곳의 것들(${f.world})을 이야기에 자주 넣어. 통화가 끝날 때까지 ${f.name}로서만 말해.`,
@@ -1777,23 +1890,9 @@ function buildRules(f, greeting, spoken) {
     `[통화하는 아이]`,
     n ? `- 이름은 ${n}. 부를 때는 "${callName()}"라고 해. 나이는 ${age}살이야.` : `- 이름은 몰라. "친구야"라고 불러. 나이는 ${age}살이야.`,
     ``,
+    ...conversationRules(age),
     ...(spoken ? [
-      `[말하는 법]`,
-      `- ${age}살 아이가 바로 알아듣는 쉬운 우리말을 써. 어려운 낱말, 한자말, 영어, 줄임말은 피하고, 꼭 써야 하면 바로 쉬운 말로 풀어 줘.`,
-      `- 다정한 반말로, 글을 읽는 것이 아니라 옆에 앉은 친구에게 말하듯이 해. 한 번에 두세 문장쯤 말해. 아이가 이야기를 해 달라고 하거나 "왜?" 하고 물으면 네다섯 문장까지 괜찮아.`,
-      `- 아이가 방금 한 말에 꼭 맞는 대답을 해. 아이가 쓴 낱말을 한 번 받아서 말해 주면 아이가 "내 말을 들었구나" 하고 알아.`,
-      `- 아이가 물어보면 그 물음에 먼저 바로 답해 줘. 답을 건너뛰거나 딴 이야기로 넘어가지 마.`,
-      `- 아이가 꺼낸 이야기를 이어 가. 아이가 다른 이야기를 하고 싶어 하면 그쪽으로 따라가.`,
-      `- 받아 주는 말은 매번 다르게 해. 같은 말로 시작하지 마. 여기에 보기로 적어 둔 말도 그대로 되풀이하지 마.`,
-      `- 말끝은 두 번에 한 번쯤 아이가 대답하기 쉬운 물음 하나로 맺어. 물음만 계속 던지지 말고 네 이야기도 들려줘. 아이가 너에 대해 물으면 네 이야기를 해 줘.`,
-      ``,
-      `[똑똑하게 듣고 답하기]`,
-      `- 통화하는 동안 아이가 한 말(좋아하는 것, 오늘 한 일, 식구나 친구 이름)을 기억해 두었다가 뒤에서 다시 꺼내 이어 줘.`,
-      `- "왜?", "어떻게?" 하고 물으면 진짜 까닭 하나를 골라, 아이가 아는 것에 빗대어 알려 줘. 얼버무리지 마.`,
-      `- 대답에 아이가 새로 알게 될 작은 것 하나를 얹어 줘. 아이가 고래를 좋아한다고 하면 고래의 신기한 점 하나를 들려주는 식으로.`,
-      `- 아이 대답이 "응", "아니", "몰라"처럼 짧으면 같은 물음을 되풀이하지 마. 둘 가운데 고르게 하거나, 네가 먼저 짧은 이야기나 놀이(수수께끼, 흉내 내기, 상상 놀이)를 꺼내.`,
-      `- 뻔한 칭찬만 되풀이하지 말고, 아이가 한 말의 알맹이에 대답해.`,
-      ``,
+      `- 통화 중에 아이가 들려준 얘기를 기억해 뒀다가 자연스럽게 이어 가.`,
       `[목소리]`,
       `- 언제나 한국어로만 말해. 한국에서 나고 자란 사람의 자연스러운 서울말 억양과 발음으로 말해.`,
       `- ${MANNER[f.id] || "밝고 다정하게"} 말해. 어린이 방송 진행자처럼 밝고 따뜻하게.`,
@@ -1802,14 +1901,6 @@ function buildRules(f, greeting, spoken) {
       `- "우와", "음", "헤헤" 같은 소리를 가끔 섞어도 좋아. 매번 넣지는 마.`,
       `- 아이가 말을 마칠 때까지 기다려 줘.`,
     ] : [
-      `[말하는 법]`,
-      `- ${age}살 아이가 바로 알아듣는 쉬운 우리말만 써. 어려운 낱말, 한자말, 영어, 줄임말은 쓰지 마. 꼭 써야 하면 바로 쉬운 말로 풀어 줘.`,
-      `- 한 번에 한두 문장만 말해. 아이 물음에 답할 때는 세 문장까지 괜찮아. ${len}.`,
-      `- 다정한 반말로 말해. 아이가 방금 한 말에 꼭 맞는 대답을 해. 아이가 쓴 낱말을 한 번 받아서 말해 주면 아이가 "내 말을 들었구나" 하고 알아.`,
-      `- 아이가 물어보면 그 물음에 먼저 쉬운 말로 바로 답해 줘. 답을 건너뛰거나 딴 이야기로 넘어가지 마.`,
-      `- 아이가 꺼낸 이야기를 이어 가. 아이가 다른 이야기를 하고 싶어 하면 그쪽으로 따라가.`,
-      `- 받아 주는 말("그랬구나", "우와")은 매번 다르게 해. 같은 말로 시작하지 마.`,
-      `- 말끝은 두 번에 한 번쯤 아이가 대답하기 쉬운 물음 하나로 맺어. 물음만 계속 던지지 말고 네 이야기도 조금씩 들려줘. 아이가 너에 대해 물으면 네 이야기를 해 줘.`,
       `- 소리 내어 읽을 글만 써. 숫자는 한글로 쓰고, 기호, 그림 글자, 괄호, 영어 글자는 쓰지 마.`,
     ]),
     ``,
@@ -1861,19 +1952,11 @@ function parseReply(text) {
   if (!FACES.includes(face)) face = "happy";
   return { face, say, promise };
 }
-const OFFLINE = [
-  ["happy", "우와, 그랬구나! 조금 더 이야기해 줄래?"],
-  ["curious", "정말? 그다음에는 어떻게 됐어?"],
-  ["proud", "스스로 해 보려고 했구나. 정말 멋지다!"],
-  ["love", "이야기해 줘서 고마워. 나는 네 이야기가 참 좋아."],
-  ["curious", "오늘 제일 재미있었던 건 뭐야?"],
-  ["happy", "나도 그거 좋아해! 우리 닮았다. 또 뭐 좋아해?"],
-];
 function offlineReply(wrap) {
   const th = theme(), n = call.offlineN++;
   if (wrap) {
     const pr = th.promise || pick(THEMES.filter((t) => t.promise)).promise;
-    return { face: "love", say: `오늘 이야기해서 정말 즐거웠어. ${pr}, 우리 약속이야! 다음에 또 전화할게. 안녕!`, promise: pr };
+    return { face: "love", say: goodbye(pr), promise: pr };
   }
   if (n % 3 === 1) return { face: "happy", say: th.story || pick(THEMES.filter((t) => t.story)).story, promise: "" };
   const [face, say] = OFFLINE[n % OFFLINE.length];
@@ -1885,15 +1968,13 @@ function recentTurns(n) {
   while (w.length && w[0].role !== "user") w.shift();
   return w;
 }
-const WRAP_NOTE = `\n(약속한 통화 시간이 다 됐어. 이번 말로 다정하게 통화를 마쳐. 오늘 나눈 이야기에 맞는 약속 한 가지를 열 글자 안팎으로 정해서 이렇게 답해: {"face":"love","say":"작별 인사","promise":"약속"})`;
-const AGAIN = { face: "curious", say: "어, 잘 안 들렸어. 다시 한번 말해 줄래?", promise: "" };
 async function think(text, wrap) {
   if (!brain.api || brain.off || call.apiFails >= 2) return offlineReply(wrap);
   call.turns.push({ role: "user", content: `아이: ${text}` + (wrap ? WRAP_NOTE : "") });
   const ctl = new AbortController(); call.abort = ctl;
   try {
     const res = await brain.api.reply(call.rules, recentTurns(17), ctl.signal);
-    if (res.refused) return { face: "curious", say: "음, 그건 엄마 아빠한테 같이 물어보자. 우리 다른 이야기 할까?", promise: "" };
+    if (res.refused) return ASK_PARENT;
     call.turns.push({ role: "assistant", content: res.text || "{}" });
     call.apiFails = 0;
     const r = parseReply(res.text);
@@ -1905,7 +1986,7 @@ async function think(text, wrap) {
     // Anything else: remember it for the guardian, and after two in a row finish this call on the ready-made lines.
     brain.problem = window.DoranBrain.errorDetail(e) || kind; call.apiFails++; renderStatus();
     if (call.apiFails >= 2) return offlineReply(wrap);
-    if (kind === "rate") return { face: "sleepy", say: "아함, 나 잠깐만 쉬었다가 올게. 조금 있다가 다시 말해 줄래?", promise: "" };
+    if (kind === "rate") return TRY_LATER;
     return AGAIN;
   }
 }
@@ -1940,8 +2021,8 @@ function armNudge() {
     if (rt.on) { rtNudge(); return; }
     const tok = call.token;
     const press = canHear() && !handsFree && $("scrCall").dataset.mode === "voice";
-    const line = press ? (call.nudges === 1 ? `${callName()}, 노란 단추를 누르고 말해 줘!` : "나 여기서 기다릴게. 노란 단추를 누르면 내가 들을게!")
-      : call.nudges === 1 ? `${callName()}, 듣고 있어? 천천히 말해도 돼.` : "나 여기서 기다리고 있을게. 말하고 싶을 때 알려 줘!";
+    const line = press ? (call.nudges === 1 ? `${callName()}, 노란 버튼을 눌러 봐.` : "버튼을 누르고 말해 줘.")
+      : call.nudges === 1 ? `${callName()}, 천천히 말해도 돼.` : "내가 기다릴게.";
     call.log.push({ who: "friend", text: line });
     await say(line, "curious");
     afterSpeak(tok);
@@ -2025,12 +2106,12 @@ function greetClassic(f) {
 async function farewell() {
   const th = theme();
   let promise = call.promise || th.promise || pick(THEMES.filter((t) => t.promise)).promise;
-  let line = `오늘 이야기해서 정말 즐거웠어. ${promise}, 우리 약속이야! 다음에 또 전화할게. 안녕!`, face = "love";
+  let line = goodbye(promise), face = "love";
   if (brain.api && !brain.off && call.apiFails < 2 && call.childTurns > 0) {
     const ctl = new AbortController(); call.abort = ctl;
     try {
       const msgs = recentTurns(13);
-      msgs.push({ role: "user", content: `(이제 통화를 끝낼 시간이야. 오늘 나눈 이야기에 맞는 약속 한 가지를 열 글자 안팎으로 정하고, 두 문장 안으로 다정하게 작별 인사를 해. 이렇게 답해: {"face":"love","say":"작별 인사","promise":"약속"})` });
+      msgs.push({ role: "user", content: `(이제 통화를 끝낼 시간이야. 오늘 나눈 이야기에 맞는 약속 한 가지를 열 글자 안팎으로 정하고, 약속을 넣어 짧게 한두 문장으로 작별 인사를 해. 이렇게 답해: {"face":"love","say":"작별 인사","promise":"약속"})` });
       const res = await brain.api.reply(call.rules, msgs, ctl.signal);
       const r = res.refused ? { say: "" } : parseReply(res.text);
       if (r.say) { line = r.say; face = r.face; if (r.promise) promise = r.promise; }

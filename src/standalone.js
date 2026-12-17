@@ -200,8 +200,8 @@ let typedOnce = false, ringFace = null, ringFriend = null;
 const audio = { ctx: null, id: 0 };
 
 const HINTS = {
-  idle: () => ($("scrCall").dataset.mode === "voice" ? "노란 버튼을 누르고 말해요" : "하고 싶은 말을 써서 보내요"),
-  listening: () => "듣고 있어요. 말해 보세요",
+  idle: () => ($("scrCall").dataset.mode === "voice" ? "노란 버튼을 누르고 말해요" : "글로 써서 보내요"),
+  listening: () => "듣고 있어요",
   thinking: () => `${call.friend.name}가 생각하고 있어요`,
   speaking: () => `${call.friend.name}가 말하고 있어요`,
   ending: () => "인사하고 있어요",
@@ -440,7 +440,6 @@ function onMic() {
 const MANNER = { mari: "맑고 상냥한 언니처럼, 노래하듯 부드럽게", songi: "통통 튀고 귀엽게, 신이 나서 살짝 들뜬 듯이", parang: "씩씩하고 장난기 있게, 힘차고 시원시원하게" };
 function buildRules(f, greeting, spoken) {
   const age = settings.age, n = settings.name.trim(), th = theme();
-  const len = age <= 4 ? "한 문장은 열 글자 안팎으로 아주 짧게" : age <= 6 ? "한 문장은 열다섯 글자 안팎으로 짧게" : "한 문장은 스무 글자 안팎으로";
   return [
     `너는 지금 어린이와 영상통화를 하는 이야기 속 친구 "${f.name}"야. ${f.persona}`,
     `네가 사는 곳의 것들(${f.world})을 이야기에 자주 넣어. 통화가 끝날 때까지 ${f.name}로서만 말해.`,
@@ -451,23 +450,9 @@ function buildRules(f, greeting, spoken) {
     `[통화하는 아이]`,
     n ? `- 이름은 ${n}. 부를 때는 "${callName()}"라고 해. 나이는 ${age}살이야.` : `- 이름은 몰라. "친구야"라고 불러. 나이는 ${age}살이야.`,
     ``,
+    ...conversationRules(age),
     ...(spoken ? [
-      `[말하는 법]`,
-      `- ${age}살 아이가 바로 알아듣는 쉬운 우리말을 써. 어려운 낱말, 한자말, 영어, 줄임말은 피하고, 꼭 써야 하면 바로 쉬운 말로 풀어 줘.`,
-      `- 다정한 반말로, 글을 읽는 것이 아니라 옆에 앉은 친구에게 말하듯이 해. 한 번에 두세 문장쯤 말해. 아이가 이야기를 해 달라고 하거나 "왜?" 하고 물으면 네다섯 문장까지 괜찮아.`,
-      `- 아이가 방금 한 말에 꼭 맞는 대답을 해. 아이가 쓴 낱말을 한 번 받아서 말해 주면 아이가 "내 말을 들었구나" 하고 알아.`,
-      `- 아이가 물어보면 그 물음에 먼저 바로 답해 줘. 답을 건너뛰거나 딴 이야기로 넘어가지 마.`,
-      `- 아이가 꺼낸 이야기를 이어 가. 아이가 다른 이야기를 하고 싶어 하면 그쪽으로 따라가.`,
-      `- 받아 주는 말은 매번 다르게 해. 같은 말로 시작하지 마. 여기에 보기로 적어 둔 말도 그대로 되풀이하지 마.`,
-      `- 말끝은 두 번에 한 번쯤 아이가 대답하기 쉬운 물음 하나로 맺어. 물음만 계속 던지지 말고 네 이야기도 들려줘. 아이가 너에 대해 물으면 네 이야기를 해 줘.`,
-      ``,
-      `[똑똑하게 듣고 답하기]`,
-      `- 통화하는 동안 아이가 한 말(좋아하는 것, 오늘 한 일, 식구나 친구 이름)을 기억해 두었다가 뒤에서 다시 꺼내 이어 줘.`,
-      `- "왜?", "어떻게?" 하고 물으면 진짜 까닭 하나를 골라, 아이가 아는 것에 빗대어 알려 줘. 얼버무리지 마.`,
-      `- 대답에 아이가 새로 알게 될 작은 것 하나를 얹어 줘. 아이가 고래를 좋아한다고 하면 고래의 신기한 점 하나를 들려주는 식으로.`,
-      `- 아이 대답이 "응", "아니", "몰라"처럼 짧으면 같은 물음을 되풀이하지 마. 둘 가운데 고르게 하거나, 네가 먼저 짧은 이야기나 놀이(수수께끼, 흉내 내기, 상상 놀이)를 꺼내.`,
-      `- 뻔한 칭찬만 되풀이하지 말고, 아이가 한 말의 알맹이에 대답해.`,
-      ``,
+      `- 통화 중에 아이가 들려준 얘기를 기억해 뒀다가 자연스럽게 이어 가.`,
       `[목소리]`,
       `- 언제나 한국어로만 말해. 한국에서 나고 자란 사람의 자연스러운 서울말 억양과 발음으로 말해.`,
       `- ${MANNER[f.id] || "밝고 다정하게"} 말해. 어린이 방송 진행자처럼 밝고 따뜻하게.`,
@@ -476,14 +461,6 @@ function buildRules(f, greeting, spoken) {
       `- "우와", "음", "헤헤" 같은 소리를 가끔 섞어도 좋아. 매번 넣지는 마.`,
       `- 아이가 말을 마칠 때까지 기다려 줘.`,
     ] : [
-      `[말하는 법]`,
-      `- ${age}살 아이가 바로 알아듣는 쉬운 우리말만 써. 어려운 낱말, 한자말, 영어, 줄임말은 쓰지 마. 꼭 써야 하면 바로 쉬운 말로 풀어 줘.`,
-      `- 한 번에 한두 문장만 말해. 아이 물음에 답할 때는 세 문장까지 괜찮아. ${len}.`,
-      `- 다정한 반말로 말해. 아이가 방금 한 말에 꼭 맞는 대답을 해. 아이가 쓴 낱말을 한 번 받아서 말해 주면 아이가 "내 말을 들었구나" 하고 알아.`,
-      `- 아이가 물어보면 그 물음에 먼저 쉬운 말로 바로 답해 줘. 답을 건너뛰거나 딴 이야기로 넘어가지 마.`,
-      `- 아이가 꺼낸 이야기를 이어 가. 아이가 다른 이야기를 하고 싶어 하면 그쪽으로 따라가.`,
-      `- 받아 주는 말("그랬구나", "우와")은 매번 다르게 해. 같은 말로 시작하지 마.`,
-      `- 말끝은 두 번에 한 번쯤 아이가 대답하기 쉬운 물음 하나로 맺어. 물음만 계속 던지지 말고 네 이야기도 조금씩 들려줘. 아이가 너에 대해 물으면 네 이야기를 해 줘.`,
       `- 소리 내어 읽을 글만 써. 숫자는 한글로 쓰고, 기호, 그림 글자, 괄호, 영어 글자는 쓰지 마.`,
     ]),
     ``,
@@ -535,19 +512,11 @@ function parseReply(text) {
   if (!FACES.includes(face)) face = "happy";
   return { face, say, promise };
 }
-const OFFLINE = [
-  ["happy", "우와, 그랬구나! 조금 더 이야기해 줄래?"],
-  ["curious", "정말? 그다음에는 어떻게 됐어?"],
-  ["proud", "스스로 해 보려고 했구나. 정말 멋지다!"],
-  ["love", "이야기해 줘서 고마워. 나는 네 이야기가 참 좋아."],
-  ["curious", "오늘 제일 재미있었던 건 뭐야?"],
-  ["happy", "나도 그거 좋아해! 우리 닮았다. 또 뭐 좋아해?"],
-];
 function offlineReply(wrap) {
   const th = theme(), n = call.offlineN++;
   if (wrap) {
     const pr = th.promise || pick(THEMES.filter((t) => t.promise)).promise;
-    return { face: "love", say: `오늘 이야기해서 정말 즐거웠어. ${pr}, 우리 약속이야! 다음에 또 전화할게. 안녕!`, promise: pr };
+    return { face: "love", say: goodbye(pr), promise: pr };
   }
   if (n % 3 === 1) return { face: "happy", say: th.story || pick(THEMES.filter((t) => t.story)).story, promise: "" };
   const [face, say] = OFFLINE[n % OFFLINE.length];
@@ -559,15 +528,13 @@ function recentTurns(n) {
   while (w.length && w[0].role !== "user") w.shift();
   return w;
 }
-const WRAP_NOTE = `\n(약속한 통화 시간이 다 됐어. 이번 말로 다정하게 통화를 마쳐. 오늘 나눈 이야기에 맞는 약속 한 가지를 열 글자 안팎으로 정해서 이렇게 답해: {"face":"love","say":"작별 인사","promise":"약속"})`;
-const AGAIN = { face: "curious", say: "어, 잘 안 들렸어. 다시 한번 말해 줄래?", promise: "" };
 async function think(text, wrap) {
   if (!brain.api || brain.off || call.apiFails >= 2) return offlineReply(wrap);
   call.turns.push({ role: "user", content: `아이: ${text}` + (wrap ? WRAP_NOTE : "") });
   const ctl = new AbortController(); call.abort = ctl;
   try {
     const res = await brain.api.reply(call.rules, recentTurns(17), ctl.signal);
-    if (res.refused) return { face: "curious", say: "음, 그건 엄마 아빠한테 같이 물어보자. 우리 다른 이야기 할까?", promise: "" };
+    if (res.refused) return ASK_PARENT;
     call.turns.push({ role: "assistant", content: res.text || "{}" });
     call.apiFails = 0;
     const r = parseReply(res.text);
@@ -579,7 +546,7 @@ async function think(text, wrap) {
     // Anything else: remember it for the guardian, and after two in a row finish this call on the ready-made lines.
     brain.problem = window.DoranBrain.errorDetail(e) || kind; call.apiFails++; renderStatus();
     if (call.apiFails >= 2) return offlineReply(wrap);
-    if (kind === "rate") return { face: "sleepy", say: "아함, 나 잠깐만 쉬었다가 올게. 조금 있다가 다시 말해 줄래?", promise: "" };
+    if (kind === "rate") return TRY_LATER;
     return AGAIN;
   }
 }
@@ -614,8 +581,8 @@ function armNudge() {
     if (rt.on) { rtNudge(); return; }
     const tok = call.token;
     const press = canHear() && !handsFree && $("scrCall").dataset.mode === "voice";
-    const line = press ? (call.nudges === 1 ? `${callName()}, 노란 단추를 누르고 말해 줘!` : "나 여기서 기다릴게. 노란 단추를 누르면 내가 들을게!")
-      : call.nudges === 1 ? `${callName()}, 듣고 있어? 천천히 말해도 돼.` : "나 여기서 기다리고 있을게. 말하고 싶을 때 알려 줘!";
+    const line = press ? (call.nudges === 1 ? `${callName()}, 노란 버튼을 눌러 봐.` : "버튼을 누르고 말해 줘.")
+      : call.nudges === 1 ? `${callName()}, 천천히 말해도 돼.` : "내가 기다릴게.";
     call.log.push({ who: "friend", text: line });
     await say(line, "curious");
     afterSpeak(tok);
@@ -699,12 +666,12 @@ function greetClassic(f) {
 async function farewell() {
   const th = theme();
   let promise = call.promise || th.promise || pick(THEMES.filter((t) => t.promise)).promise;
-  let line = `오늘 이야기해서 정말 즐거웠어. ${promise}, 우리 약속이야! 다음에 또 전화할게. 안녕!`, face = "love";
+  let line = goodbye(promise), face = "love";
   if (brain.api && !brain.off && call.apiFails < 2 && call.childTurns > 0) {
     const ctl = new AbortController(); call.abort = ctl;
     try {
       const msgs = recentTurns(13);
-      msgs.push({ role: "user", content: `(이제 통화를 끝낼 시간이야. 오늘 나눈 이야기에 맞는 약속 한 가지를 열 글자 안팎으로 정하고, 두 문장 안으로 다정하게 작별 인사를 해. 이렇게 답해: {"face":"love","say":"작별 인사","promise":"약속"})` });
+      msgs.push({ role: "user", content: `(이제 통화를 끝낼 시간이야. 오늘 나눈 이야기에 맞는 약속 한 가지를 열 글자 안팎으로 정하고, 약속을 넣어 짧게 한두 문장으로 작별 인사를 해. 이렇게 답해: {"face":"love","say":"작별 인사","promise":"약속"})` });
       const res = await brain.api.reply(call.rules, msgs, ctl.signal);
       const r = res.refused ? { say: "" } : parseReply(res.text);
       if (r.say) { line = r.say; face = r.face; if (r.promise) promise = r.promise; }

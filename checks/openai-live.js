@@ -48,6 +48,13 @@ const json = (status, body) => ({ status, headers: cors, contentType: 'applicati
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const out = {}; const fails = [];
   const check = (mode, name, ok, detail) => { if (!ok) fails.push(`${mode}: ${name}` + (detail !== undefined ? ' -> ' + JSON.stringify(detail) : '')); };
+  function checkChildSpeech(mode, rules, lengthGuide) {
+    check(mode, 'age-specific sentence length', lengthGuide.test(rules));
+    check(mode, 'one or two short sentences', /한\s*문장.*두\s*문장/.test(rules) && !/(두세|네다섯)\s*문장/.test(rules));
+    check(mode, 'one question and time to answer', /(물음|질문).*하나.*기다/.test(rules));
+    check(mode, 'short story turns', /이야기.*(장면|짧게\s*나눠|조금씩)/.test(rules));
+    check(mode, 'safety instructions retained', /전화번호.*묻지/.test(rules) && /선생님.*말해/.test(rules));
+  }
 
   async function open(mode, opts = {}) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'ko-KR', permissions: ['microphone'] });
@@ -104,7 +111,7 @@ const json = (status, body) => ({ status, headers: cors, contentType: 'applicati
   /* ---------- main: tap to talk ---------- */
   {
     const mode = 'main', t = await open(mode), r = {};
-    await saveKey(t);
+    await saveKey(t, () => t.page.selectOption('#setAge', '4'));
     r.status = await t.page.$$eval('#statusList li', (ls) => ls.map((l) => l.textContent));
     r.notice = await t.page.evaluate(() => document.getElementById('noticeLine').hidden);
     check(mode, 'status says live voice', /OpenAI 실시간 음성/.test(r.status[0]), r.status);
@@ -124,6 +131,7 @@ const json = (status, body) => ({ status, headers: cors, contentType: 'applicati
     check(mode, 'secret uses the real key', secret.auth === 'Bearer sk-test-openai');
     check(mode, 'call uses the pass, sdp body', callReq.auth === 'Bearer ek_test_gpt-realtime-2.1-mini' && /application\/sdp/.test(callReq.type) && callReq.body === 'v=0 fake-offer', callReq);
     check(mode, 'spoken rules', !/답하는 모양/.test(secret.body.session.instructions) && /쪽지/.test(secret.body.session.instructions) && /하늘/.test(secret.body.session.instructions));
+    checkChildSpeech(mode, secret.body.session.instructions, /(열|10)\s*글자/);
     await t.page.evaluate(() => window.__rtc.loud(0.5));
     await t.say('안녕, 하늘아! 나는 마리야. 오늘 뭐 하고 놀았어?');
     r.afterGreet = await t.st(); check(mode, 'speaking after greeting', r.afterGreet === 'speaking', r.afterGreet);
@@ -196,12 +204,18 @@ const json = (status, body) => ({ status, headers: cors, contentType: 'applicati
   /* ---------- hands-free, no playback events, time limit ---------- */
   {
     const mode = 'auto', t = await open(mode), r = {};
-    await saveKey(t, async () => { await t.page.selectOption('#setTalk', 'auto'); await t.page.selectOption('#oaVoice_mari', 'sage'); await t.page.selectOption('#setOaModel', 'smart'); });
+    await saveKey(t, async () => {
+      await t.page.selectOption('#setAge', '7');
+      await t.page.selectOption('#setTalk', 'auto');
+      await t.page.selectOption('#oaVoice_mari', 'sage');
+      await t.page.selectOption('#setOaModel', 'smart');
+    });
     await t.page.click('.friend-card'); await t.page.waitForTimeout(200); await t.page.click('#btnAccept', { force: true });
     await t.page.waitForFunction(() => window.__rtc.sent.length >= 2);
     const secret = t.api.find((x) => x.path === '/v1/realtime/client_secrets');
     r.session = [secret.body.session.model, secret.body.session.audio.output.voice];
     check(mode, 'smart model and chosen voice', r.session[0] === 'gpt-realtime-2.1' && r.session[1] === 'sage', r.session);
+    checkChildSpeech(mode, secret.body.session.instructions, /(스무|20)\s*글자/);
     await t.page.evaluate(() => window.__rtc.loud(0.5));
     await t.say('안녕! 오늘 뭐 했어?', { buf: false });
     check(mode, 'speaking without playback events', (await t.st()) === 'speaking');

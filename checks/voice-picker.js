@@ -1,5 +1,6 @@
 // Voice picker, gentler tone, the "AI off" label, and the new talk rules in the request.
 const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs');
 const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(fs.readFileSync(require('path').join(__dirname, '..', 'index.html'))); });
 const MOCK = `
@@ -39,6 +40,9 @@ Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: t
   await page.click('.friend-card'); await page.click('#btnAccept', { force: true }); await page.waitForTimeout(300);
   r.subNoKey = await page.textContent('#scrCall .id .sub');
   r.autoVoice = await page.evaluate(() => window.__spoken[0]);
+  assert.match(r.autoVoice.t, /마리/);
+  assert(r.autoVoice.t.length <= 24 && r.autoVoice.t.split(/[.!?]+/).filter(s => s.trim()).length <= 2,
+    'The first greeting should be short enough for a child');
   await page.click('#btnHang'); await page.waitForSelector('#scrEnd:not([hidden])', { timeout: 15000 }); await page.click('#btnHome');
   // 2) settings: voice list, preview, pick, key
   await page.click('#btnSettings'); await page.evaluate(() => { document.getElementById('moreWays').open = true; });
@@ -54,7 +58,13 @@ Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: t
   r.subKey = await page.textContent('#scrCall .id .sub');
   await page.click('#btnMic'); await page.waitForTimeout(1500);
   r.lastSpoken = await page.evaluate(() => window.__spoken[window.__spoken.length - 1]);
-  r.rules = ['물음에 먼저 쉬운 말로 바로 답해', '두 번에 한 번쯤', '아는 만큼 쉬운 말로 바르게'].map((k) => sys.includes(k));
+  // Inspect the actual instructions sent to the mocked Claude endpoint at the default age of five.
+  r.rules = [/물음.*먼저.*답/, /(물음|질문).*하나.*기다/, /아는 만큼.*바르게/].map(re => re.test(sys));
+  assert(r.rules.every(Boolean), 'Answer first, ask one question at a time and wait');
+  assert.match(sys, /한\s*문장.*두\s*문장/);
+  assert.match(sys, /(열다섯|15)\s*글자/);
+  assert.match(sys, /전화번호.*묻지/);
+  assert.match(sys, /선생님.*말해/);
   r.reopen = await (async () => { await page.click('#btnHang'); await page.waitForSelector('#scrEnd:not([hidden])', { timeout: 15000 }); await page.click('#btnHome'); await page.click('#btnSettings'); await page.evaluate(() => { document.getElementById('moreWays').open = true; }); return page.$eval('#setVoice', (e) => e.value); })();
   r.errors = errors;
   console.log(JSON.stringify(r, null, 1));

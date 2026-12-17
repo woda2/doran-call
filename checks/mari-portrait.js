@@ -38,9 +38,25 @@ const friends = { mari: '마리', songi: '송이', parang: '파랑이' };
 
     // Watch from the start of the greeting. A blink or a syllable can last just a few frames.
     const waitForLayer = file => page.waitForFunction(name =>
-      document.querySelector(`#stage image[href$="/${name}.webp"]`)?.getClientRects().length, file);
+      document.querySelector(`#stage .portrait image[href$="/${name}.webp"]:not([opacity="0"])`)?.getClientRects().length, file);
 
     async function checkVisit() {
+      // Sample what the browser paints, including the handoff both into and out of the hug.
+      await page.evaluate(() => {
+        const svg = document.querySelector('#stage svg.friend');
+        const trace = window.visitTrace = { poses: [], errors: [] };
+        function sample() {
+          if (!svg.isConnected) return;
+          const poses = [...svg.querySelectorAll('.arms image')].filter(el => Number(getComputedStyle(el).opacity) > 0);
+          const name = poses[0]?.getAttribute('href').split('/').pop();
+          if (poses.length > 1) trace.errors.push('multiple arm poses');
+          if (name && trace.poses.at(-1) !== name) trace.poses.push(name);
+          if (['catch.webp', 'lift.webp', 'hug.webp'].includes(name) &&
+              getComputedStyle(svg.querySelector('.guest')).visibility !== 'hidden') trace.errors.push('two guests');
+          requestAnimationFrame(sample);
+        }
+        sample();
+      });
       await Promise.all([
         waitForLayer('mouth-open'),
         waitForLayer('eyes-closed'),
@@ -57,6 +73,9 @@ const friends = { mari: '마리', songi: '송이', parang: '파랑이' };
       assert.equal(await page.getAttribute('#stage image[href$="hug.webp"]', 'opacity'), '0');
       assert.equal(await page.locator('#stage .guest-hearts.burst').count(), 0);
       assert(await page.isVisible('#stage image[href$="portrait.webp"]'));
+      const trace = await page.evaluate(() => window.visitTrace);
+      assert.deepEqual(trace.errors, []);
+      assert(trace.poses.includes('welcome.webp') && trace.poses.includes('hug.webp'), trace.poses.join(', '));
     }
 
     async function checkLayout(portrait) {
@@ -106,6 +125,7 @@ const friends = { mari: '마리', songi: '송이', parang: '파랑이' };
       await call(id);
       const portrait = page.locator(`#stage .${id}-portrait`);
       await portrait.waitFor({ timeout: 5000 });
+      assert.equal(await page.locator('#stage .connecting').count(), 0);
       assert(await portrait.locator(`image[href$="/${id}/portrait.webp"]`).isVisible());
       await checkVisit();
       assert.equal(await page.locator('#stage .fx-love, #stage .fx-star').count(), 2);
@@ -114,6 +134,12 @@ const friends = { mari: '마리', songi: '송이', parang: '파랑이' };
       await portrait.locator('image[href*="mouth-"]:visible').first().waitFor({ state: 'hidden', timeout: 1500 });
       await checkLayout(portrait);
       await checkControls();
+
+      // Intermediate expressions are optional, even on slow or unreliable connections.
+      await call(id, 'eyes-think.webp');
+      await waitForLayer('mouth-open');
+      await waitForLayer('eyes-closed');
+      assert(await portrait.isVisible());
 
       // Losing an optional guest image must not replace the speaking portrait with the SVG fallback.
       for (const file of ['visitor.webp', 'wave.webp', 'hug.webp']) {
@@ -127,7 +153,7 @@ const friends = { mari: '마리', songi: '송이', parang: '파랑이' };
       for (const file of ['portrait.webp', 'eyes-closed.webp', 'mouth-open.webp']) {
         await call(id, file);
         await page.waitForLoadState('networkidle');
-        assert.equal(await page.locator('#stage image').count(), 0, `${id} with missing ${file}`);
+        assert.equal(await page.locator('#stage image, #stage .connecting').count(), 0, `${id} with missing ${file}`);
         assert(await page.isVisible('#stage .eye-open'));
         assert(await page.isVisible(id === 'songi' ? '#stage .b-low' : '#stage .m-fill'));
       }
