@@ -21,11 +21,13 @@ npm install
 npm run build
 ```
 
-주소(https://woda2.github.io/doran-call/)는 `gh-pages` 브랜치를 보여 줍니다. 고친 뒤에는 두 브랜치에 같이 올립니다.
+주소(https://woda2.github.io/doran-call/)는 `gh-pages` 브랜치를 보여 줍니다. `main`에 올라간 것은 자동으로 `gh-pages`로 옮겨집니다. 자동으로 안 옮겨지면 두 브랜치에 같이 올립니다.
 
 ```
 git push origin main main:gh-pages
 ```
+
+다른 도구로 넘어가 이어서 작업할 때는 `AGENTS.md`를 먼저 읽습니다. 지금까지 정한 것, 화면 규격, 다음에 하려는 일, 검사 방법이 적혀 있습니다.
 
 - `src/artifact.html`: 화면, 그림, 얼굴 표정과 입 모양
 - `src/standalone.js`: 듣기, 말하기(기기 목소리와 AI 목소리), 통화 흐름, 친구의 말투 규칙
