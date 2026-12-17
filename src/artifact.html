@@ -177,7 +177,8 @@ body:has(.home:not([hidden]),.ring:not([hidden])){
 .call{position:relative;display:grid;grid-template:54% minmax(0,1fr) auto / 100%;
   padding:0;gap:0;overflow:hidden;background:var(--v-bg);color:white;
   --glass:rgba(8,43,78,.55);--rim:1.5px solid #ffffff85;--gutter:clamp(12px,4vw,20px)}
-.stage{position:absolute;inset:0;overflow:hidden;--play-size:clamp(48px,13vw,60px);--play-top:max(92px,11%)}
+/* The portrait extends beyond a tall phone. Focusing a button must never scroll that canvas sideways. */
+.stage{position:absolute;inset:0;overflow:hidden;overflow:clip;--play-size:clamp(48px,13vw,60px);--play-top:max(92px,11%)}
 .stage .connecting{background:var(--scene) center/cover;transform:scale(1.045);transform-origin:50% 38%}
 .stage .connecting>*{opacity:0}
 /* Pull back for the props, keeping both hands above the captions. */

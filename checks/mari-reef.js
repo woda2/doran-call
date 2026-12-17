@@ -151,6 +151,7 @@ const gestures = { '박수': 'clap', '사랑해': 'heart', '노래': 'music', '�
       assert.equal(await button.count(), 1, id);
       const portrait = stage.locator('.portrait');
       const width = (await portrait.boundingBox()).width;
+      const anchor = (await button.boundingBox()).x;
       for (const [key] of places) {
         await button.tap();
         await expectTrip(key);
@@ -161,6 +162,8 @@ const gestures = { '박수': 'clap', '사랑해': 'heart', '노래': 'music', '�
         assert(await reef.locator('.turtle image:visible').count(), 'missing visitor in ' + key);
         assert((await portrait.boundingBox()).width < width * .9, 'camera did not move back in ' + key);
         await closeTrip();
+        assert.equal(await page.locator('#stage').evaluate(el => el.scrollLeft), 0, 'stage scrolled after ' + key);
+        assert(Math.abs((await button.boundingBox()).x - anchor) < 2, 'button moved after ' + key);
       }
 
       // Request destinations out of order. Advancing to the next one blindly should fail.
