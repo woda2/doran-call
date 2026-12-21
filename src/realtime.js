@@ -1,6 +1,6 @@
-/* ================= OpenAI realtime voice: one live line hears the child, thinks and speaks =================
-   Used for the whole call when the guardian has saved an OpenAI key. The browser sends the microphone over WebRTC
-   and plays the friend's voice as it arrives; short JSON events on a data channel say what is happening. */
+/* ================= OpenAI realtime conversation =================
+   WebRTC carries the child's speech. The friend answers with OpenAI audio
+   or sends text for the selected ElevenLabs voice over the data channel. */
 const OA = "https://api.openai.com";
 const OAKEY = "doran.oakey.v1", OAVOICES = "doran.oavoices.v1", OAMODEL = "doran.oamodel.v1", OAFOUND = "doran.oafound.v1";
 // Newest first; an older name is tried when the service does not know the newer one.
@@ -54,12 +54,18 @@ function oaChain(size, found) {
   const known = OA_MODELS[size], seen = (found && found[size]) || [];
   return [...new Set([...known.filter((m) => seen.includes(m)), ...seen.slice(0, 2), ...known])];
 }
-function oaSession(model, f, withText, voiceName) {
+function oaSession(model, f, withText, voiceName, textOnly) {
   // Keep more of the first syllable and leave younger children a little longer between words.
   const input = { turn_detection: { type: "server_vad", silence_duration_ms: settings.age <= 4 ? 800 : 700,
     prefix_padding_ms: 450, create_response: true, interrupt_response: true } };
   if (withText) input.transcription = { model: "gpt-4o-mini-transcribe", language: "ko" };
-  return { type: "realtime", model, instructions: buildRules(f, "", true), audio: { input, output: { voice: voiceName } } };
+  const session = { type: "realtime", model, instructions: buildRules(f, "", true), audio: { input } };
+  if (textOnly) {
+    // Applies to VAD-initiated responses as well as keyboard and greeting turns.
+    session.output_modalities = ["text"];
+    session.instructions += "\n아이에게 들려줄 말만 바로 써. 이름표나 괄호, 지문, 이모티콘 없이 한글로 쓰고 첫 문장이 끝나면 바로 문장 부호를 붙여.";
+  } else session.audio.output = { voice: voiceName };
+  return session;
 }
 // Trade the long-lived key for a pass that lasts minutes, then hand the browser's offer to the service with that pass.
 async function oaAnswer(key, session, sdp) {
@@ -78,7 +84,7 @@ async function oaConnect(key, f, opts, sdp) {
   let last = new Error("연결하지 못했어요");
   for (const model of oaChain(opts.size, opts.found)) {
     for (const withText of [true, false]) {
-      try { return { model, withText, answer: await oaAnswer(key, oaSession(model, f, withText, opts.voice), sdp) }; }
+      try { return { model, withText, answer: await oaAnswer(key, oaSession(model, f, withText, opts.voice, opts.textOnly), sdp) }; }
       catch (e) { last = e; if (e.status !== 400 && e.status !== 404) throw e; }
     }
   }
@@ -114,6 +120,7 @@ const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainC
 
 /* ----- one call ----- */
 const rtFresh = () => ({ on: false, line: null, mic: null, track: null, src: null, an: null, buf: null, levelWorks: false, responseId: "",
+  external: false, reply: null,
   greeted: false, spoke: false, busy: false, pending: false, redo: false, stale: false, queue: "",
   speaking: false, said: "", feel: "", spokeAt: 0, mouth: null, hasSignal: false, heard: false, ending: false, bye: 0,
   waitId: 0, thinkId: 0, connectId: 0, endId: 0, watch: 0 });
@@ -122,10 +129,12 @@ const rt = rtFresh();
 function rtSend(o) { try { const dc = rt.line && rt.line.dc; if (dc && dc.readyState === "open") dc.send(JSON.stringify(o)); } catch (e) {} }
 // Stop whatever the friend is saying or about to say.
 function rtHush() {
+  rt.reply?.cancel();
+  rt.reply = null;
   if (rt.busy) rtSend({ type: "response.cancel" });
   if (rt.busy || rt.speaking) {
     rt.stale = true;
-    rtSend({ type: "output_audio_buffer.clear" });
+    if (!rt.external) rtSend({ type: "output_audio_buffer.clear" });
   }
   rt.speaking = false; clearInterval(rt.watch);
 }
@@ -134,6 +143,7 @@ function rtGuard() {
   clearTimeout(rt.thinkId);
   rt.thinkId = setTimeout(() => {
     if (!rt.on || rt.speaking || rt.ending || call.state !== "thinking") return;
+    if (rt.external) { rtHush(); rt.busy = false; }
     rt.pending = false; rt.redo = false; rt.queue = "";
     if (!rt.spoke) { rtFail(call.token, "친구가 대답하지 않았어요"); return; }
     setState("idle"); $("hint").textContent = "잘 안 들렸어요. 다시 한번 말해 줄래요?";
@@ -173,6 +183,7 @@ function rtLevel() {
 // Only the remote stream drives the lips. The transcript supplies the vowel
 // shapes, the audio supplies the accents and stops. This clock never gates the mic.
 function rtMouth(now) {
+  if (rt.external) return rt.reply?.shape() || null;
   if (!rt.speaking) { // sound heard before any event said so
     if (rt.busy && !rt.stale && rtLevel() > 0.03) rtSpeaking(); else return null;
   }
@@ -282,9 +293,13 @@ function rtWatchEnd() {
   }, 100);
 }
 function rtEvent(ev) {
+  if (typeof ev.type !== "string") return;
   // A previous reply can finish clearing after the next one has started.
   const responseId = ev.response_id || ev.response?.id;
   if (ev.type !== "response.created" && responseId && rt.responseId && responseId !== rt.responseId) return;
+  // WebRTC may still negotiate an audio track in a text-output session.
+  // Only the local player gets to start and end the speaking turn.
+  if (rt.external && (ev.type.startsWith("output_audio_buffer.") || ev.type.includes("audio_transcript."))) return;
   switch (ev.type) {
     case "input_audio_buffer.speech_started":
       if (call.state !== "listening") break;
@@ -309,10 +324,21 @@ function rtEvent(ev) {
       break;
     }
     case "response.created":
+      if (rt.external && responseId && responseId === rt.responseId) break;
+      if (rt.reply) { rt.reply.cancel(); rt.reply = null; rt.speaking = false; }
       rt.busy = true; rt.pending = false; rt.stale = false; rt.said = "";
       rt.responseId = responseId || ""; rt.levelWorks = false;
       if (rt.queue) { rt.stale = true; rtSend({ type: "response.cancel" }); break; } // something newer is waiting: drop this answer
       if (rt.ending && rt.bye === 1) rt.bye = 2;
+      if (rt.external) rt.reply = liveVoiceReply(call.friend);
+      break;
+    case "response.output_text.delta":
+    case "response.text.delta":
+      if (!rt.stale) rt.reply?.append(ev.delta || "");
+      break;
+    case "response.output_text.done":
+    case "response.text.done":
+      if (!rt.stale) rt.reply?.complete(ev.text);
       break;
     case "output_audio_buffer.started":
       if (!rt.stale) rtSpeaking();
@@ -340,6 +366,10 @@ function rtEvent(ev) {
       }
       if (rt.redo) { rt.redo = false; rtSend({ type: "response.create" }); rt.pending = true; rtGuard(); break; }
       if (rt.queue) { const q = rt.queue; rt.queue = ""; rtAsk(q); break; }
+      if (rt.external && rt.reply && !rt.stale) {
+        rt.reply.finish(r);
+        break;
+      }
       if (rt.speaking) rtWatchEnd();
       else if (rt.ending) { if (rt.bye >= 2) finishCall(); }
       else if (call.state === "thinking" && !rt.pending) setState("idle");
@@ -352,7 +382,7 @@ function rtEvent(ev) {
     case "error": {
       const e = ev.error || {}, what = String(e.code || "") + " " + String(e.message || "");
       // Our request crossed with an answer the service had already begun: stop that one, then ask again.
-      if (/active.response/i.test(what)) { rt.pending = false; rt.redo = true; rt.stale = true; rtSend({ type: "response.cancel" }); break; }
+      if (/active.response/i.test(what)) { rt.reply?.cancel(); rt.pending = false; rt.redo = true; rt.stale = true; rtSend({ type: "response.cancel" }); break; }
       if (/cancel|buffer/i.test(what)) break; // there was nothing to stop or clear
       oa.problem = String(e.message || e.code || "알 수 없는 오류").slice(0, 180); renderStatus();
       break;
@@ -373,6 +403,7 @@ function rtSound(stream) {
   } catch (e) { rt.an = null; }
 }
 function rtClose() {
+  rt.reply?.cancel();
   clearTimeout(rt.waitId); clearTimeout(rt.thinkId); clearTimeout(rt.connectId); clearTimeout(rt.endId); clearInterval(rt.watch);
   const { line, mic, src } = rt;
   Object.assign(rt, rtFresh());
@@ -394,7 +425,7 @@ function rtLost(tok) {
 }
 async function rtBegin(f) {
   const tok = call.token, line = { pc: null, dc: null };
-  Object.assign(rt, rtFresh(), { on: true, line });
+  Object.assign(rt, rtFresh(), { on: true, line, external: useElSpeech(f) });
   const live = () => tok === call.token && rt.line === line;
   oa.problem = "";
   setMode("voice");
@@ -409,8 +440,8 @@ async function rtBegin(f) {
   rt.mic = stream; rt.track = stream.getAudioTracks()[0]; rt.track.enabled = false;
   rt.connectId = setTimeout(() => { if (live() && !rt.greeted) rtFail(tok, "연결이 너무 오래 걸려요"); }, 25000);
   try {
-    await oaLine(line, oa.key, f, { size: oa.size, found: oa.found, voice: oaVoice(f) }, stream, {
-      track: (s) => { if (live()) rtSound(s); },
+    await oaLine(line, oa.key, f, { size: oa.size, found: oa.found, voice: oaVoice(f), textOnly: rt.external }, stream, {
+      track: (s) => { if (live() && !rt.external) rtSound(s); },
       event: (ev) => { if (live()) rtEvent(ev); },
       lost: () => { if (live()) rtLost(tok); },
       open: () => {
@@ -423,7 +454,8 @@ async function rtBegin(f) {
   } catch (e) { if (live()) rtFail(tok, String((e && e.message) || e).slice(0, 180)); }
 }
 function rtMic() {
-  if (!rt.on || !rt.greeted || call.state === "off" || call.state === "ending" || call.state === "thinking") return;
+  if (!rt.on || !rt.greeted || call.state === "off" || call.state === "ending" ||
+      (call.state === "thinking" && !rt.reply)) return;
   if (call.state === "listening") { // a second press: "I have finished"
     rtMicOff();
     if (rt.heard) rtThink(); else { showMe("", false); setState("idle"); }

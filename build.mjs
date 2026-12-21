@@ -1,7 +1,7 @@
 // Builds index.html, served alongside assets/ by GitHub Pages or any static host.
 // Drawings, face engine and styles come from src/artifact.html (the Claude artifact version);
 // the voice, ears and Claude API parts come from src/standalone.js and src/brain.js,
-// and the live voice line (OpenAI realtime) from src/realtime.js.
+// and the live conversation and voice playback from src/realtime.js and src/live-voice.js.
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
@@ -25,33 +25,44 @@ const keyFields = `
     <div class="field">
       <label for="setOaKey">OpenAI API 키</label>
       <input id="setOaKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-...">
-      <small>넣으면 친구가 사람 같은 목소리로 바로 듣고 대답해요. ChatGPT와 같은 계정으로 platform.openai.com에서 만들어요. 통화 소리가 OpenAI로 보내지고 쓴 만큼 요금이 나와요. 키는 이 기기에만 저장돼요. 여럿이 쓰는 기기에는 넣지 마세요.</small>
+      <small>OpenAI에 마이크 소리와 별명, 나이, 미리 알려 줄 말을 보내요. 실명 등 개인정보는 넣지 마세요. 만 13세 미만의 개인정보를 보내려면 먼저 OpenAI의 데이터 보관 안 함(ZDR) 설정이 필요해요. 키는 platform.openai.com에서 만들고 개인 기기에만 저장하세요. 통화와 연결 확인, 미리 듣기에 요금이 나올 수 있어요.</small>
       <div class="keyrow"><button class="secondary" id="btnTestOa" type="button">연결 확인</button><span id="oaState" role="status"></span></div>
-      <div class="elvoices">
+    </div>
+    <div class="field">
+      <label for="setOaModel">OpenAI 통화 방식</label>
+      <select id="setOaModel"><option value="quick">가볍게 (요금이 적어요)</option><option value="smart">더 똑똑하게 (요금이 더 나와요)</option></select>
+    </div>
+    <div class="field" id="speechPicker">
+      <label for="setOaSpeech">통화할 때 친구 목소리</label>
+      <select id="setOaSpeech">
+        <option value="openai">OpenAI 대화 + OpenAI 목소리</option>
+        <option value="elevenlabs">OpenAI 대화 + ElevenLabs 목소리</option>
+      </select>
+      <small id="elHint" hidden>두 서비스의 키가 모두 필요해요. 처음에 키만 저장하면 목소리를 자동으로 골라요. 원하는 친구만 OpenAI 목소리로 바꿀 수도 있어요.</small>
+      <div class="elvoices" id="oaVoices">
         <div class="elrow"><label for="oaVoice_mari">마리</label><select id="oaVoice_mari"></select><button class="secondary" id="oaTry_mari" type="button">들어 보기</button></div>
         <div class="elrow"><label for="oaVoice_songi">송이</label><select id="oaVoice_songi"></select><button class="secondary" id="oaTry_songi" type="button">들어 보기</button></div>
         <div class="elrow"><label for="oaVoice_parang">파랑이</label><select id="oaVoice_parang"></select><button class="secondary" id="oaTry_parang" type="button">들어 보기</button></div>
         <div class="elrow"><label for="oaVoice_santa">산타</label><select id="oaVoice_santa"></select><button class="secondary" id="oaTry_santa" type="button">들어 보기</button></div>
       </div>
     </div>
-    <div class="field">
-      <label for="setOaModel">OpenAI 통화 방식</label>
-      <select id="setOaModel"><option value="quick">가볍게 (요금이 적어요)</option><option value="smart">더 똑똑하게 (요금이 더 나와요)</option></select>
-    </div>
     <details class="more" id="moreWays">
     <summary>다른 방법으로 연결하기</summary>
     <div class="more-body">
-    <small>OpenAI 키가 없을 때 쓰는 방법이에요. OpenAI 키를 넣었다면 아래는 비워 두어도 돼요.</small>
+    <small>OpenAI 연결을 쓸 수 없을 때 적용돼요. OpenAI로 대화할 때는 Claude 키가 필요 없어요.</small>
     <div class="field">
       <label for="setVoice">기기 목소리</label>
       <select id="setVoice"></select>
       <small>기기에 들어 있는 한국어 목소리예요. 기기 설정에서 음성을 더 받으면 여기에 나와요.</small>
       <div class="keyrow"><button class="secondary" id="btnTryVoice" type="button">들어 보기</button><span id="voiceState" role="status"></span></div>
     </div>
-    <div class="field">
-      <label for="setElKey">AI 목소리 키 (ElevenLabs)</label>
+    <div class="field" id="elSettings">
+      <label for="setElKey">ElevenLabs API 키</label>
       <input id="setElKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ElevenLabs API 키">
-      <small>넣으면 사람처럼 자연스러운 목소리로 말해요. 친구가 하는 말이 ElevenLabs로 보내지고, 키는 이 기기에만 저장돼요.</small>
+      <small>ElevenLabs에는 친구가 읽을 문장만 보내요. 아이 별명이 들어갈 수 있어요. 키는 이 기기에 저장돼요. 통화와 미리 듣기 요금은 OpenAI와 별도예요.</small>
+      <label for="setElModel">목소리 만들기</label>
+      <select id="setElModel"><option value="quick">더 빠르게 (Flash)</option><option value="rich">더 자연스럽게 (Multilingual)</option></select>
+      <small>무료 계정은 기본 목소리를 골라 주세요. 라이브러리 목소리는 유료 요금제가 필요할 수 있어요.</small>
       <div class="keyrow"><button class="secondary" id="btnLoadVoices" type="button">목소리 불러오기</button><span id="elState" role="status"></span></div>
       <div class="elvoices" id="elVoices" hidden>
         <div class="elrow"><label for="elVoice_mari">마리</label><select id="elVoice_mari"></select><button class="secondary" id="elTry_mari" type="button">들어 보기</button></div>
@@ -60,14 +71,10 @@ const keyFields = `
         <div class="elrow"><label for="elVoice_santa">산타</label><select id="elVoice_santa"></select><button class="secondary" id="elTry_santa" type="button">들어 보기</button></div>
       </div>
     </div>
-    <div class="field">
-      <label for="setElModel">AI 목소리 방식</label>
-      <select id="setElModel"><option value="rich">더 자연스럽게</option><option value="quick">더 빠르게</option></select>
-    </div>
-    <div class="field">
+    <div class="field" id="classicBrain">
       <label for="setKey">Claude API 키</label>
       <input id="setKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-...">
-      <small>AI 대화에 필요해요. 이 기기에만 저장되고, 대화할 때 Anthropic으로만 보내요. 여럿이 쓰는 기기에는 넣지 마세요.</small>
+      <small>Claude로 대화할 때만 필요해요. 이 기기에만 저장되고, 대화할 때 Anthropic으로만 보내요. 여럿이 쓰는 기기에는 넣지 마세요.</small>
       <div class="keyrow"><button class="secondary" id="btnTestKey" type="button">연결 확인</button><span id="keyState" role="status"></span></div>
     </div>
     <div class="field">
@@ -98,6 +105,18 @@ const extraCss = `
 .elrow label{flex:none;width:3.6em;font-family:var(--font-display);font-size:1rem}
 .elrow select{flex:1;min-width:0}
 .elrow .secondary{flex:none;padding:8px 12px;font-size:.95rem}
+#setOaSpeech,.field .elrow select{font-size:1rem;padding:10px 8px}
+#setOaSpeech{border-color:var(--call);font-family:var(--font-display)}
+#setElKey{margin-bottom:2px}
+#elSettings label[for="setElModel"],#elSettings .keyrow{margin-top:8px}
+#btnLoadVoices{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.elrow button:disabled{opacity:.58}
+@media(max-width:355px){
+  #setOaSpeech{font-size:.93rem}
+  .elrow{gap:5px}
+  .elrow label{width:3em}
+  .elrow .secondary{padding-inline:9px}
+}
 .keyrow .secondary{padding:8px 16px;font-size:1rem}
 .keyrow span{color:var(--ink-soft);font-size:.9rem;flex:1;min-width:10em;overflow-wrap:anywhere}
 .sethead{position:sticky;top:-22px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg);padding:30px 0 8px;margin:-30px 0 -8px}
@@ -115,7 +134,8 @@ const bundled = await build({
   platform: "browser", target: "es2020", minify: true, write: false, legalComments: "none",
 });
 const brainJs = bundled.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
-const standalone = readFileSync("src/standalone.js", "utf8") + readFileSync("src/realtime.js", "utf8") + "init();\n})();\n";
+const standalone = ["standalone", "realtime", "live-voice"].map(file =>
+  readFileSync(`src/${file}.js`, "utf8")).join("\n") + "init();\n})();\n";
 
 const html = `<!doctype html>
 <html lang="ko">

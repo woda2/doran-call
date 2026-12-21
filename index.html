@@ -531,6 +531,18 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 .elrow label{flex:none;width:3.6em;font-family:var(--font-display);font-size:1rem}
 .elrow select{flex:1;min-width:0}
 .elrow .secondary{flex:none;padding:8px 12px;font-size:.95rem}
+#setOaSpeech,.field .elrow select{font-size:1rem;padding:10px 8px}
+#setOaSpeech{border-color:var(--call);font-family:var(--font-display)}
+#setElKey{margin-bottom:2px}
+#elSettings label[for="setElModel"],#elSettings .keyrow{margin-top:8px}
+#btnLoadVoices{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.elrow button:disabled{opacity:.58}
+@media(max-width:355px){
+  #setOaSpeech{font-size:.93rem}
+  .elrow{gap:5px}
+  .elrow label{width:3em}
+  .elrow .secondary{padding-inline:9px}
+}
 .keyrow .secondary{padding:8px 16px;font-size:1rem}
 .keyrow span{color:var(--ink-soft);font-size:.9rem;flex:1;min-width:10em;overflow-wrap:anywhere}
 .sethead{position:sticky;top:-22px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg);padding:30px 0 8px;margin:-30px 0 -8px}
@@ -568,7 +580,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <ul class="friends" id="friendList"></ul>
     <details class="grown">
       <summary>
-        <strong>보호자께 <span class="ver">· 버전 22</span></strong>
+        <strong>보호자께 <span class="ver">· 버전 23</span></strong>
         <span class="status-toggle">통화 상태 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="guardian-note">친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</span>
         <span class="notice" id="noticeLine" role="status" hidden></span>
@@ -583,8 +595,8 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <div class="sethead"><h2>보호자 설정</h2><button class="secondary" id="btnSaveTop" type="button">저장</button></div>
     <div class="row2">
       <div class="field">
-        <label for="setName">아이 이름</label>
-        <input id="setName" type="text" maxlength="10" autocomplete="off" placeholder="예: 지민">
+        <label for="setName">아이 별명 (선택)</label>
+        <input id="setName" type="text" maxlength="10" autocomplete="off" placeholder="예: 토끼">
       </div>
       <div class="field">
         <label for="setAge">나이</label>
@@ -622,33 +634,44 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <div class="field">
       <label for="setOaKey">OpenAI API 키</label>
       <input id="setOaKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-...">
-      <small>넣으면 친구가 사람 같은 목소리로 바로 듣고 대답해요. ChatGPT와 같은 계정으로 platform.openai.com에서 만들어요. 통화 소리가 OpenAI로 보내지고 쓴 만큼 요금이 나와요. 키는 이 기기에만 저장돼요. 여럿이 쓰는 기기에는 넣지 마세요.</small>
+      <small>OpenAI에 마이크 소리와 별명, 나이, 미리 알려 줄 말을 보내요. 실명 등 개인정보는 넣지 마세요. 만 13세 미만의 개인정보를 보내려면 먼저 OpenAI의 데이터 보관 안 함(ZDR) 설정이 필요해요. 키는 platform.openai.com에서 만들고 개인 기기에만 저장하세요. 통화와 연결 확인, 미리 듣기에 요금이 나올 수 있어요.</small>
       <div class="keyrow"><button class="secondary" id="btnTestOa" type="button">연결 확인</button><span id="oaState" role="status"></span></div>
-      <div class="elvoices">
+    </div>
+    <div class="field">
+      <label for="setOaModel">OpenAI 통화 방식</label>
+      <select id="setOaModel"><option value="quick">가볍게 (요금이 적어요)</option><option value="smart">더 똑똑하게 (요금이 더 나와요)</option></select>
+    </div>
+    <div class="field" id="speechPicker">
+      <label for="setOaSpeech">통화할 때 친구 목소리</label>
+      <select id="setOaSpeech">
+        <option value="openai">OpenAI 대화 + OpenAI 목소리</option>
+        <option value="elevenlabs">OpenAI 대화 + ElevenLabs 목소리</option>
+      </select>
+      <small id="elHint" hidden>두 서비스의 키가 모두 필요해요. 처음에 키만 저장하면 목소리를 자동으로 골라요. 원하는 친구만 OpenAI 목소리로 바꿀 수도 있어요.</small>
+      <div class="elvoices" id="oaVoices">
         <div class="elrow"><label for="oaVoice_mari">마리</label><select id="oaVoice_mari"></select><button class="secondary" id="oaTry_mari" type="button">들어 보기</button></div>
         <div class="elrow"><label for="oaVoice_songi">송이</label><select id="oaVoice_songi"></select><button class="secondary" id="oaTry_songi" type="button">들어 보기</button></div>
         <div class="elrow"><label for="oaVoice_parang">파랑이</label><select id="oaVoice_parang"></select><button class="secondary" id="oaTry_parang" type="button">들어 보기</button></div>
         <div class="elrow"><label for="oaVoice_santa">산타</label><select id="oaVoice_santa"></select><button class="secondary" id="oaTry_santa" type="button">들어 보기</button></div>
       </div>
     </div>
-    <div class="field">
-      <label for="setOaModel">OpenAI 통화 방식</label>
-      <select id="setOaModel"><option value="quick">가볍게 (요금이 적어요)</option><option value="smart">더 똑똑하게 (요금이 더 나와요)</option></select>
-    </div>
     <details class="more" id="moreWays">
     <summary>다른 방법으로 연결하기</summary>
     <div class="more-body">
-    <small>OpenAI 키가 없을 때 쓰는 방법이에요. OpenAI 키를 넣었다면 아래는 비워 두어도 돼요.</small>
+    <small>OpenAI 연결을 쓸 수 없을 때 적용돼요. OpenAI로 대화할 때는 Claude 키가 필요 없어요.</small>
     <div class="field">
       <label for="setVoice">기기 목소리</label>
       <select id="setVoice"></select>
       <small>기기에 들어 있는 한국어 목소리예요. 기기 설정에서 음성을 더 받으면 여기에 나와요.</small>
       <div class="keyrow"><button class="secondary" id="btnTryVoice" type="button">들어 보기</button><span id="voiceState" role="status"></span></div>
     </div>
-    <div class="field">
-      <label for="setElKey">AI 목소리 키 (ElevenLabs)</label>
+    <div class="field" id="elSettings">
+      <label for="setElKey">ElevenLabs API 키</label>
       <input id="setElKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ElevenLabs API 키">
-      <small>넣으면 사람처럼 자연스러운 목소리로 말해요. 친구가 하는 말이 ElevenLabs로 보내지고, 키는 이 기기에만 저장돼요.</small>
+      <small>ElevenLabs에는 친구가 읽을 문장만 보내요. 아이 별명이 들어갈 수 있어요. 키는 이 기기에 저장돼요. 통화와 미리 듣기 요금은 OpenAI와 별도예요.</small>
+      <label for="setElModel">목소리 만들기</label>
+      <select id="setElModel"><option value="quick">더 빠르게 (Flash)</option><option value="rich">더 자연스럽게 (Multilingual)</option></select>
+      <small>무료 계정은 기본 목소리를 골라 주세요. 라이브러리 목소리는 유료 요금제가 필요할 수 있어요.</small>
       <div class="keyrow"><button class="secondary" id="btnLoadVoices" type="button">목소리 불러오기</button><span id="elState" role="status"></span></div>
       <div class="elvoices" id="elVoices" hidden>
         <div class="elrow"><label for="elVoice_mari">마리</label><select id="elVoice_mari"></select><button class="secondary" id="elTry_mari" type="button">들어 보기</button></div>
@@ -657,14 +680,10 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
         <div class="elrow"><label for="elVoice_santa">산타</label><select id="elVoice_santa"></select><button class="secondary" id="elTry_santa" type="button">들어 보기</button></div>
       </div>
     </div>
-    <div class="field">
-      <label for="setElModel">AI 목소리 방식</label>
-      <select id="setElModel"><option value="rich">더 자연스럽게</option><option value="quick">더 빠르게</option></select>
-    </div>
-    <div class="field">
+    <div class="field" id="classicBrain">
       <label for="setKey">Claude API 키</label>
       <input id="setKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-...">
-      <small>AI 대화에 필요해요. 이 기기에만 저장되고, 대화할 때 Anthropic으로만 보내요. 여럿이 쓰는 기기에는 넣지 마세요.</small>
+      <small>Claude로 대화할 때만 필요해요. 이 기기에만 저장되고, 대화할 때 Anthropic으로만 보내요. 여럿이 쓰는 기기에는 넣지 마세요.</small>
       <div class="keyrow"><button class="secondary" id="btnTestKey" type="button">연결 확인</button><span id="keyState" role="status"></span></div>
     </div>
     <div class="field">
@@ -3291,16 +3310,34 @@ function fillVoices() {
 const EL = "https://api.elevenlabs.io";
 const EL_MODELS = { rich: "eleven_multilingual_v2", quick: "eleven_flash_v2_5" };
 const ELKEY = "doran.elkey.v1", ELVOICES = "doran.elvoices.v1", ELMODEL = "doran.elmodel.v1";
-const cloud = { key: "", model: "rich", voices: {}, list: [], el: null, unlocked: false, fails: 0, problem: "", clips: new Map() };
+const OASPEECH = "doran.oaspeech.v1", ELNAMES = "doran.elnames.v1";
+const cloud = { key: "", speech: "openai", model: "quick", voices: {}, list: [], el: null, unlocked: false, fails: 0, problem: "", clips: new Map() };
 try { cloud.key = localStorage.getItem(ELKEY) || ""; } catch (e) {}
-try { if (localStorage.getItem(ELMODEL) === "quick") cloud.model = "quick"; } catch (e) {}
+try { if (localStorage.getItem(OASPEECH) === "elevenlabs") cloud.speech = "elevenlabs"; } catch (e) {}
+try { if (localStorage.getItem(ELMODEL) === "rich") cloud.model = "rich"; } catch (e) {}
 try { const v = JSON.parse(localStorage.getItem(ELVOICES) || "{}"); if (v && typeof v === "object") cloud.voices = v; } catch (e) {}
+// Restore just the selected voices without fetching the catalogue on every visit.
+try {
+  const names = JSON.parse(localStorage.getItem(ELNAMES) || "{}");
+  for (const id of new Set(Object.values(cloud.voices))) {
+    if (cloud.key && id) cloud.list.push({ voice_id: id, name: names[id] || "저장한 목소리" });
+  }
+} catch (e) {}
+let elListKey = cloud.key;
+function useElSpeech(f) {
+  return !!(cloud.speech === "elevenlabs" && cloud.key && f && cloud.voices[f.id]);
+}
 const cloudOn = (f) => !!(cloud.key && f && cloud.voices[f.id] && cloud.fails < 2);
 const cloudChosen = () => !!cloud.key && FRIENDS.some((f) => cloud.voices[f.id]);
 function saveCloud() {
   try {
     if (cloud.key) localStorage.setItem(ELKEY, cloud.key); else localStorage.removeItem(ELKEY);
+    localStorage.setItem(OASPEECH, cloud.speech);
     localStorage.setItem(ELMODEL, cloud.model); localStorage.setItem(ELVOICES, JSON.stringify(cloud.voices));
+    const chosen = new Set(Object.values(cloud.voices));
+    const names = cloud.list.filter(v => chosen.has(v.voice_id)).map(v => [v.voice_id, v.name]);
+    if (names.length) localStorage.setItem(ELNAMES, JSON.stringify(Object.fromEntries(names)));
+    else localStorage.removeItem(ELNAMES);
   } catch (e) {}
 }
 function elProblem(status, body) {
@@ -3321,14 +3358,23 @@ async function elCall(path, init, key, signal) {
   if (!res.ok) { let body = null; try { body = await res.json(); } catch (e) {} throw new Error(elProblem(res.status, body)); }
   return res;
 }
+// Use the same voice, language and model for the preview and the call.
+function elSpeech(voiceId, text, key, model, signal, stream = false) {
+  const body = { text, model_id: EL_MODELS[model] };
+  if (model === "quick") body.language_code = "ko";
+  const path = "/v1/text-to-speech/" + encodeURIComponent(voiceId) + (stream ? "/stream" : "");
+  return elCall(path + "?output_format=mp3_44100_128", {
+    method: "POST", headers: { "content-type": "application/json", accept: "audio/mpeg" },
+    body: JSON.stringify(body),
+  }, key, signal);
+}
 // One spoken line as a playable address. Shared, so a line fetched ahead of time (the greeting) is not paid for twice.
 function clip(voiceId, text, key, model) {
   const id = [voiceId, model, text].join("|");
   let p = cloud.clips.get(id);
   if (p) return p;
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
-  p = elCall(`/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
-    { method: "POST", headers: { "content-type": "application/json", accept: "audio/mpeg" }, body: JSON.stringify({ text, model_id: EL_MODELS[model] }) }, key, ctl.signal)
+  p = elSpeech(voiceId, text, key, model, ctl.signal)
     .then((res) => res.blob()).then((b) => URL.createObjectURL(b)).finally(() => clearTimeout(timer));
   p.catch(() => cloud.clips.delete(id));
   cloud.clips.set(id, p);
@@ -3362,40 +3408,62 @@ function primeDeviceVoice() {
 }
 function elNote(t) { $("elState").textContent = t; }
 function elLabel(v) {
-  const l = v.labels || {}, bits = [l.language, l.accent, l.gender, l.age].filter(Boolean).join(", ");
-  return v.name + (bits ? ` (${bits})` : "");
+  return [v.name, v.category === "premade" && "기본", elKorean(v) && "한국어"].filter(Boolean).join(" · ");
 }
 const elKorean = (v) => /korean|한국|"ko"/i.test(JSON.stringify([v.labels || {}, v.verified_languages || [], v.name || ""])) ? 1 : 0;
 function elSuggest(list) {
-  const g = (v) => String((v.labels || {}).gender || "").toLowerCase();
-  const fem = list.filter((v) => g(v) === "female"), mal = list.filter((v) => g(v) === "male");
-  const a = fem[0] || list[0], b = fem[1] || list.find((v) => v !== a) || a, c = mal[0] || list.find((v) => v !== a && v !== b) || a;
+  // Avoid shared voices for automatic picks. Free accounts can still list them.
+  const available = list.filter(v => !v.sharing?.public_owner_id && v.category !== "library");
+  const picks = {}, ids = ["mari", "songi", "parang", "santa"];
   const older = v => /old|senior|middle|중년|노년/i.test(v.labels?.age || "");
-  const korean = mal.filter(elKorean);
-  const santa = korean.find(older) || korean.find(v => v !== c) || korean[0] || mal.find(older) || mal[1] || mal[0];
-  return { mari: a ? a.voice_id : "", songi: b ? b.voice_id : "", parang: c ? c.voice_id : "", santa: santa?.voice_id || "" };
+  // Keep scarce matching voices for the characters that suit them.
+  for (const id of ids) {
+    const gender = id === "mari" || id === "songi" ? "female" : "male";
+    const score = v => elKorean(v) * 4 + (older(v) === (id === "santa") ? 2 : 0) + (v.category === "premade" ? 1 : 0);
+    const candidates = available.filter(v => String(v.labels?.gender).toLowerCase() === gender);
+    const best = candidates.sort((a,b) => score(b) - score(a))[0];
+    if (best) picks[id] = available.splice(available.indexOf(best), 1)[0].voice_id;
+  }
+  for (const id of ids) if (!picks[id]) picks[id] = available.shift()?.voice_id || "";
+  return picks;
 }
 async function elListVoices(key) {
-  const all = []; let token = "";
+  const all = new Map(); let token = "";
   for (let page = 0; page < 3; page++) {
     const res = await elCall(`/v2/voices?page_size=100${token ? "&next_page_token=" + encodeURIComponent(token) : ""}`, { method: "GET" }, key);
     const j = await res.json();
-    for (const v of j.voices || []) if (v && v.voice_id && v.name) all.push(v);
+    for (const v of j.voices || []) if (v && v.voice_id && v.name) all.set(v.voice_id, v);
     if (!j.has_more || !j.next_page_token) break;
     token = j.next_page_token;
   }
-  return all.sort((a, b) => elKorean(b) - elKorean(a));
+  return [...all.values()].sort((a, b) => elKorean(b) - elKorean(a));
+}
+const elPicks = () => Object.fromEntries(FRIENDS.map(f => [f.id, $("elVoice_" + f.id).value]));
+function showSpeechOptions() {
+  const hybrid = $("setOaSpeech").value === "elevenlabs";
+  $("oaVoices").hidden = hybrid;
+  $("elHint").hidden = !hybrid;
+  // The live and classic calls share the same voice choices and previews.
+  if (hybrid && $("moreWays").contains($("elSettings"))) $("speechPicker").after($("elSettings"));
+  if (!hybrid && !$("moreWays").contains($("elSettings"))) $("classicBrain").before($("elSettings"));
+  for (const f of FRIENDS) {
+    const sel = $("elVoice_" + f.id);
+    if (sel.options.length) sel.options[0].textContent = hybrid ? "OpenAI" : "기기 목소리";
+    $("elTry_" + f.id).disabled = hybrid && !sel.value;
+  }
 }
 function fillElVoices(want) {
-  $("elVoices").hidden = !cloud.list.length;
+  const matches = elListKey === $("setElKey").value.trim();
+  $("elVoices").hidden = !matches || !cloud.list.length;
   for (const f of FRIENDS) {
-    const sel = $("elVoice_" + f.id), keep = want ? want[f.id] || "" : sel.value;
+    const sel = $("elVoice_" + f.id), keep = want[f.id] || "";
     sel.textContent = "";
     const add = (value, label) => { const o = document.createElement("option"); o.value = value; o.textContent = label; sel.append(o); };
-    add("", "기기 목소리 쓰기");
-    for (const v of cloud.list) add(v.voice_id, elLabel(v));
+    add("", "기기 목소리");
+    if (matches) for (const v of cloud.list) add(v.voice_id, elLabel(v));
     sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "";
   }
+  showSpeechOptions();
 }
 async function loadElVoices() {
   const key = $("setElKey").value.trim();
@@ -3403,23 +3471,36 @@ async function loadElVoices() {
   unlockAudio();
   $("btnLoadVoices").disabled = true; elNote("목소리를 불러오는 중이에요.");
   try {
-    cloud.list = await elListVoices(key);
-    const have = FRIENDS.some((f) => cloud.voices[f.id]);
-    fillElVoices(have ? cloud.voices : elSuggest(cloud.list));
+    const list = await elListVoices(key);
+    if ($("scrSettings").hidden || key !== $("setElKey").value.trim()) return;
+    const keep = !$("elVoices").hidden ? elPicks() : key === cloud.key && Object.keys(cloud.voices).length ? cloud.voices : null;
+    cloud.list = list;
+    elListKey = key;
+    fillElVoices(keep || elSuggest(list));
     elNote(cloud.list.length ? `목소리 ${cloud.list.length}개를 찾았어요. 친구마다 고르고 들어 보세요.` : "이 계정에 쓸 수 있는 목소리가 없어요. ElevenLabs에서 목소리를 먼저 추가해 주세요.");
-  } catch (e) { elNote(String((e && e.message) || e) + "."); }
-  $("btnLoadVoices").disabled = false;
+  } catch (e) {
+    if (key === $("setElKey").value.trim()) elNote(String((e && e.message) || e) + ".");
+  }
+  finally { $("btnLoadVoices").disabled = false; }
+}
+let elPreview = 0;
+function stopElPreview() {
+  elPreview++;
+  if (cloud.el && !cloud.el.srcObject) cloud.el.pause();
 }
 async function tryElVoice(f) {
+  stopElPreview();
+  const preview = elPreview;
   const key = $("setElKey").value.trim(), id = $("elVoice_" + f.id).value;
   if (!id || !key) { tryVoice(f); return; }
   unlockAudio();
   elNote("목소리를 만드는 중이에요.");
   try {
     const url = await clip(id, voiceSample(f), key, $("setElModel").value === "quick" ? "quick" : "rich");
+    if (preview !== elPreview || $("scrSettings").hidden) return;
     const el = audioEl(); el.muted = false; el.src = url; await el.play();
-    elNote("");
-  } catch (e) { elNote(String((e && e.message) || e) + "."); }
+    if (preview === elPreview) elNote("");
+  } catch (e) { if (preview === elPreview) elNote(String((e && e.message) || e) + "."); }
 }
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -3880,7 +3961,10 @@ function openRing(f) {
   $("ringName").textContent = f.title || f.name;
   show("scrRing"); ringStart();
   cloud.fails = 0;
-  if (useRealtime()) unlockAudio();
+  if (useRealtime()) {
+    unlockAudio();
+    if (useElSpeech(f)) warmVoiceConnection();
+  }
   else if (cloudOn(f) && !voice.muted) { // this tap opens the sound door, and the greeting is fetched while the phone rings
     unlockAudio();
     clip(cloud.voices[f.id], f.greet(callName()), cloud.key, cloud.model).catch(() => {});
@@ -3991,7 +4075,13 @@ function renderHome() {
 }
 function renderStatus() {
   const live = useRealtime();
-  const note = live ? (oa.problem ? `지난 통화에서 OpenAI 연결에 문제가 있었어요. (${oa.problem})` : "")
+  const mixed = cloud.speech === "elevenlabs";
+  const voiced = FRIENDS.filter(useElSpeech);
+  const warning = !mixed ? "" : !cloud.key ? "ElevenLabs 키가 없어 OpenAI 목소리로 말해요."
+    : cloud.problem ? `ElevenLabs에 문제가 있어요. (${cloud.problem})` + (voiced.length ? "" : " OpenAI 목소리로 말해요.")
+    : !voiced.length ? "ElevenLabs 목소리를 고르기 전에는 OpenAI 목소리로 말해요." : "";
+  const note = live ? (oa.problem ? `지난 통화에서 OpenAI 연결에 문제가 있었어요. (${oa.problem})` : warning)
+    : mixed && !oa.key ? "OpenAI로 대화하려면 보호자 설정에서 OpenAI 키도 넣어 주세요."
     : !ear.ok ? "이 브라우저에서는 말로 대화할 수 없어요. 안드로이드는 크롬, 아이폰은 사파리에서 이 주소를 열어 주세요."
     : oa.key ? "이 브라우저에서는 OpenAI 음성 통화를 쓸 수 없어요. 안드로이드는 크롬, 아이폰은 사파리에서 이 주소를 열어 주세요."
     : !brain.key ? "아직 준비된 말만 해요. 보호자 설정에서 OpenAI 키를 넣으면 AI 대화가 켜져요."
@@ -4003,7 +4093,12 @@ function renderStatus() {
     row("AI 대화", oa.problem ? `켜짐. 다만 지난 통화에서 연결에 문제가 있었어요. (${oa.problem})`
       : oa.size === "smart" ? "켜짐. OpenAI 실시간 음성으로 듣고 바로 대답해요. 통화 방식은 '더 똑똑하게'예요."
       : "켜짐. OpenAI 실시간 음성으로 듣고 바로 대답해요. 통화 방식은 '가볍게'예요. 보호자 설정에서 '더 똑똑하게'로 바꿀 수 있어요.");
-    row("목소리", "켜짐. OpenAI 목소리로 말해요. 소리가 안 나면 무음 모드와 음량을 확인해 주세요.");
+    const names = friends => friends.map(f => f.name).join("·");
+    const who = voiced.length === FRIENDS.length ? "네 친구 모두" : names(voiced);
+    row("목소리", !voiced.length ? warning || "켜짐. OpenAI 목소리로 말해요."
+      : `${who} · ElevenLabs (${cloud.model === "quick" ? "Flash" : "Multilingual"})` +
+        (voiced.length < FRIENDS.length ? ` / ${names(FRIENDS.filter(f => !useElSpeech(f)))} · OpenAI` : "") +
+        (cloud.problem ? " · 문제가 생기면 기기 목소리나 말풍선으로 이어가요." : ""));
     row("마이크", (handsFree ? "켜짐. 친구 말이 끝나면 그냥 말하면 돼요." : "켜짐. 노란 버튼을 누르고 말하면 돼요.") + " 처음에 마이크를 물으면 허용해 주세요.");
     return;
   }
@@ -4033,10 +4128,11 @@ function openSettings() {
   $("setMemo").value = settings.memo; $("setMinutes").value = String(settings.minutes); fillBubbleForm();
   $("setKey").value = brain.key; $("setSpeed").value = brain.speed; $("setTalk").value = handsFree ? "auto" : "tap"; keyNote("");
   $("setVoice").dataset.want = voice.pick; fillVoices(); delete $("setVoice").dataset.want;
+  $("setOaSpeech").value = cloud.speech;
   $("setElKey").value = cloud.key; $("setElModel").value = cloud.model; fillElVoices(cloud.voices);
-  elNote(cloudChosen() && !cloud.list.length ? "AI 목소리가 켜져 있어요. 바꾸려면 목소리 불러오기를 눌러 주세요." : "");
+  elNote(cloudChosen() ? "저장한 목소리예요. 전체 목록은 다시 불러오세요." : "");
   $("setOaKey").value = oa.key; $("setOaModel").value = oa.size; fillOaVoices(); oaNote("");
-  $("moreWays").open = !!(brain.key || cloud.key || voice.pick);
+  $("moreWays").open = !!(brain.key || (cloud.key && cloud.speech === "openai") || voice.pick);
   for (const b of $("themePicks").children) b.setAttribute("aria-pressed", String(b.dataset.id === settings.theme));
   show("scrSettings");
 }
@@ -4074,13 +4170,21 @@ function init() {
     makeBrain();
    });
    step(() => {
-    cloud.key = $("setElKey").value.trim(); cloud.model = $("setElModel").value === "quick" ? "quick" : "rich";
-    if (!cloud.key) cloud.voices = {};
-    else if (cloud.list.length) for (const f of FRIENDS) cloud.voices[f.id] = $("elVoice_" + f.id).value;
+    stopElPreview();
+    const key = $("setElKey").value.trim();
+    if (!key || key !== cloud.key) cloud.voices = {};
+    if (!key || key !== elListKey) { cloud.list = []; elListKey = key; }
+    cloud.key = key; cloud.model = $("setElModel").value === "quick" ? "quick" : "rich";
+    cloud.speech = $("setOaSpeech").value === "elevenlabs" ? "elevenlabs" : "openai";
+    if (cloud.list.length) cloud.voices = elPicks();
     cloud.fails = 0; cloud.problem = ""; saveCloud();
-    if (cloud.key && !cloudChosen() && !cloud.list.length) { // a key was saved without picking voices: pick some so the AI voice is on
+    if (cloud.key && !Object.keys(cloud.voices).length && !cloud.list.length) {
       const ek = cloud.key;
-      elListVoices(ek).then((list) => { if (cloud.key !== ek) return; cloud.list = list; cloud.voices = elSuggest(list); saveCloud(); renderStatus(); })
+      elListVoices(ek).then((list) => {
+        if (cloud.key !== ek || elListKey !== ek || cloud.list.length || Object.keys(cloud.voices).length) return;
+        cloud.list = list; cloud.voices = elSuggest(list); saveCloud(); renderStatus();
+        if (!$("scrSettings").hidden && $("setElKey").value.trim() === ek) fillElVoices(cloud.voices);
+      })
         .catch((e) => { if (cloud.key === ek) { cloud.problem = String((e && e.message) || e); renderStatus(); } });
     }
    });
@@ -4098,7 +4202,13 @@ function init() {
   for (const f of FRIENDS) $("oaTry_" + f.id).addEventListener("click", () => oaProbe(f));
   $("btnTryVoice").addEventListener("click", () => tryVoice(FRIENDS[0]));
   $("btnLoadVoices").addEventListener("click", loadElVoices);
-  for (const f of FRIENDS) $("elTry_" + f.id).addEventListener("click", () => tryElVoice(f));
+  $("setOaSpeech").addEventListener("change", () => { stopElPreview(); showSpeechOptions(); });
+  $("setElKey").addEventListener("input", () => { stopElPreview(); elNote(""); fillElVoices(cloud.voices); });
+  $("setElModel").addEventListener("change", () => { stopElPreview(); elNote(""); });
+  for (const f of FRIENDS) {
+    $("elTry_" + f.id).addEventListener("click", () => tryElVoice(f));
+    $("elVoice_" + f.id).addEventListener("change", () => { stopElPreview(); elNote(""); showSpeechOptions(); });
+  }
   $("btnTestKey").addEventListener("click", async () => {
     const k = $("setKey").value.trim();
     if (!k) { keyNote("empty"); return; }
@@ -4146,7 +4256,7 @@ function init() {
     const dt = Math.min(64, now - last); last = now;
     if (call.face && call.state !== "off") {
       let ls = null;
-      if (rt.on) { ls = rtMouth(now); if (rt.speaking) rtReveal(); }
+      if (rt.on && !(rt.external && lip.tl)) { ls = rtMouth(now); if (rt.speaking) rtReveal(); }
       else if (lip.tl) {
         if (lip.at != null) { ls = sampleTimeline(lip.tl, now - lip.at); revealCaption(ls.idx); }
         else ls = { o: 0, w: 0.5 };
@@ -4158,9 +4268,10 @@ function init() {
   };
   requestAnimationFrame(loop);
 }
-/* ================= OpenAI realtime voice: one live line hears the child, thinks and speaks =================
-   Used for the whole call when the guardian has saved an OpenAI key. The browser sends the microphone over WebRTC
-   and plays the friend's voice as it arrives; short JSON events on a data channel say what is happening. */
+
+/* ================= OpenAI realtime conversation =================
+   WebRTC carries the child's speech. The friend answers with OpenAI audio
+   or sends text for the selected ElevenLabs voice over the data channel. */
 const OA = "https://api.openai.com";
 const OAKEY = "doran.oakey.v1", OAVOICES = "doran.oavoices.v1", OAMODEL = "doran.oamodel.v1", OAFOUND = "doran.oafound.v1";
 // Newest first; an older name is tried when the service does not know the newer one.
@@ -4214,12 +4325,18 @@ function oaChain(size, found) {
   const known = OA_MODELS[size], seen = (found && found[size]) || [];
   return [...new Set([...known.filter((m) => seen.includes(m)), ...seen.slice(0, 2), ...known])];
 }
-function oaSession(model, f, withText, voiceName) {
+function oaSession(model, f, withText, voiceName, textOnly) {
   // Keep more of the first syllable and leave younger children a little longer between words.
   const input = { turn_detection: { type: "server_vad", silence_duration_ms: settings.age <= 4 ? 800 : 700,
     prefix_padding_ms: 450, create_response: true, interrupt_response: true } };
   if (withText) input.transcription = { model: "gpt-4o-mini-transcribe", language: "ko" };
-  return { type: "realtime", model, instructions: buildRules(f, "", true), audio: { input, output: { voice: voiceName } } };
+  const session = { type: "realtime", model, instructions: buildRules(f, "", true), audio: { input } };
+  if (textOnly) {
+    // Applies to VAD-initiated responses as well as keyboard and greeting turns.
+    session.output_modalities = ["text"];
+    session.instructions += "\n아이에게 들려줄 말만 바로 써. 이름표나 괄호, 지문, 이모티콘 없이 한글로 쓰고 첫 문장이 끝나면 바로 문장 부호를 붙여.";
+  } else session.audio.output = { voice: voiceName };
+  return session;
 }
 // Trade the long-lived key for a pass that lasts minutes, then hand the browser's offer to the service with that pass.
 async function oaAnswer(key, session, sdp) {
@@ -4238,7 +4355,7 @@ async function oaConnect(key, f, opts, sdp) {
   let last = new Error("연결하지 못했어요");
   for (const model of oaChain(opts.size, opts.found)) {
     for (const withText of [true, false]) {
-      try { return { model, withText, answer: await oaAnswer(key, oaSession(model, f, withText, opts.voice), sdp) }; }
+      try { return { model, withText, answer: await oaAnswer(key, oaSession(model, f, withText, opts.voice, opts.textOnly), sdp) }; }
       catch (e) { last = e; if (e.status !== 400 && e.status !== 404) throw e; }
     }
   }
@@ -4274,6 +4391,7 @@ const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainC
 
 /* ----- one call ----- */
 const rtFresh = () => ({ on: false, line: null, mic: null, track: null, src: null, an: null, buf: null, levelWorks: false, responseId: "",
+  external: false, reply: null,
   greeted: false, spoke: false, busy: false, pending: false, redo: false, stale: false, queue: "",
   speaking: false, said: "", feel: "", spokeAt: 0, mouth: null, hasSignal: false, heard: false, ending: false, bye: 0,
   waitId: 0, thinkId: 0, connectId: 0, endId: 0, watch: 0 });
@@ -4282,10 +4400,12 @@ const rt = rtFresh();
 function rtSend(o) { try { const dc = rt.line && rt.line.dc; if (dc && dc.readyState === "open") dc.send(JSON.stringify(o)); } catch (e) {} }
 // Stop whatever the friend is saying or about to say.
 function rtHush() {
+  rt.reply?.cancel();
+  rt.reply = null;
   if (rt.busy) rtSend({ type: "response.cancel" });
   if (rt.busy || rt.speaking) {
     rt.stale = true;
-    rtSend({ type: "output_audio_buffer.clear" });
+    if (!rt.external) rtSend({ type: "output_audio_buffer.clear" });
   }
   rt.speaking = false; clearInterval(rt.watch);
 }
@@ -4294,6 +4414,7 @@ function rtGuard() {
   clearTimeout(rt.thinkId);
   rt.thinkId = setTimeout(() => {
     if (!rt.on || rt.speaking || rt.ending || call.state !== "thinking") return;
+    if (rt.external) { rtHush(); rt.busy = false; }
     rt.pending = false; rt.redo = false; rt.queue = "";
     if (!rt.spoke) { rtFail(call.token, "친구가 대답하지 않았어요"); return; }
     setState("idle"); $("hint").textContent = "잘 안 들렸어요. 다시 한번 말해 줄래요?";
@@ -4333,6 +4454,7 @@ function rtLevel() {
 // Only the remote stream drives the lips. The transcript supplies the vowel
 // shapes, the audio supplies the accents and stops. This clock never gates the mic.
 function rtMouth(now) {
+  if (rt.external) return rt.reply?.shape() || null;
   if (!rt.speaking) { // sound heard before any event said so
     if (rt.busy && !rt.stale && rtLevel() > 0.03) rtSpeaking(); else return null;
   }
@@ -4442,9 +4564,13 @@ function rtWatchEnd() {
   }, 100);
 }
 function rtEvent(ev) {
+  if (typeof ev.type !== "string") return;
   // A previous reply can finish clearing after the next one has started.
   const responseId = ev.response_id || ev.response?.id;
   if (ev.type !== "response.created" && responseId && rt.responseId && responseId !== rt.responseId) return;
+  // WebRTC may still negotiate an audio track in a text-output session.
+  // Only the local player gets to start and end the speaking turn.
+  if (rt.external && (ev.type.startsWith("output_audio_buffer.") || ev.type.includes("audio_transcript."))) return;
   switch (ev.type) {
     case "input_audio_buffer.speech_started":
       if (call.state !== "listening") break;
@@ -4469,10 +4595,21 @@ function rtEvent(ev) {
       break;
     }
     case "response.created":
+      if (rt.external && responseId && responseId === rt.responseId) break;
+      if (rt.reply) { rt.reply.cancel(); rt.reply = null; rt.speaking = false; }
       rt.busy = true; rt.pending = false; rt.stale = false; rt.said = "";
       rt.responseId = responseId || ""; rt.levelWorks = false;
       if (rt.queue) { rt.stale = true; rtSend({ type: "response.cancel" }); break; } // something newer is waiting: drop this answer
       if (rt.ending && rt.bye === 1) rt.bye = 2;
+      if (rt.external) rt.reply = liveVoiceReply(call.friend);
+      break;
+    case "response.output_text.delta":
+    case "response.text.delta":
+      if (!rt.stale) rt.reply?.append(ev.delta || "");
+      break;
+    case "response.output_text.done":
+    case "response.text.done":
+      if (!rt.stale) rt.reply?.complete(ev.text);
       break;
     case "output_audio_buffer.started":
       if (!rt.stale) rtSpeaking();
@@ -4500,6 +4637,10 @@ function rtEvent(ev) {
       }
       if (rt.redo) { rt.redo = false; rtSend({ type: "response.create" }); rt.pending = true; rtGuard(); break; }
       if (rt.queue) { const q = rt.queue; rt.queue = ""; rtAsk(q); break; }
+      if (rt.external && rt.reply && !rt.stale) {
+        rt.reply.finish(r);
+        break;
+      }
       if (rt.speaking) rtWatchEnd();
       else if (rt.ending) { if (rt.bye >= 2) finishCall(); }
       else if (call.state === "thinking" && !rt.pending) setState("idle");
@@ -4512,7 +4653,7 @@ function rtEvent(ev) {
     case "error": {
       const e = ev.error || {}, what = String(e.code || "") + " " + String(e.message || "");
       // Our request crossed with an answer the service had already begun: stop that one, then ask again.
-      if (/active.response/i.test(what)) { rt.pending = false; rt.redo = true; rt.stale = true; rtSend({ type: "response.cancel" }); break; }
+      if (/active.response/i.test(what)) { rt.reply?.cancel(); rt.pending = false; rt.redo = true; rt.stale = true; rtSend({ type: "response.cancel" }); break; }
       if (/cancel|buffer/i.test(what)) break; // there was nothing to stop or clear
       oa.problem = String(e.message || e.code || "알 수 없는 오류").slice(0, 180); renderStatus();
       break;
@@ -4533,6 +4674,7 @@ function rtSound(stream) {
   } catch (e) { rt.an = null; }
 }
 function rtClose() {
+  rt.reply?.cancel();
   clearTimeout(rt.waitId); clearTimeout(rt.thinkId); clearTimeout(rt.connectId); clearTimeout(rt.endId); clearInterval(rt.watch);
   const { line, mic, src } = rt;
   Object.assign(rt, rtFresh());
@@ -4554,7 +4696,7 @@ function rtLost(tok) {
 }
 async function rtBegin(f) {
   const tok = call.token, line = { pc: null, dc: null };
-  Object.assign(rt, rtFresh(), { on: true, line });
+  Object.assign(rt, rtFresh(), { on: true, line, external: useElSpeech(f) });
   const live = () => tok === call.token && rt.line === line;
   oa.problem = "";
   setMode("voice");
@@ -4569,8 +4711,8 @@ async function rtBegin(f) {
   rt.mic = stream; rt.track = stream.getAudioTracks()[0]; rt.track.enabled = false;
   rt.connectId = setTimeout(() => { if (live() && !rt.greeted) rtFail(tok, "연결이 너무 오래 걸려요"); }, 25000);
   try {
-    await oaLine(line, oa.key, f, { size: oa.size, found: oa.found, voice: oaVoice(f) }, stream, {
-      track: (s) => { if (live()) rtSound(s); },
+    await oaLine(line, oa.key, f, { size: oa.size, found: oa.found, voice: oaVoice(f), textOnly: rt.external }, stream, {
+      track: (s) => { if (live() && !rt.external) rtSound(s); },
       event: (ev) => { if (live()) rtEvent(ev); },
       lost: () => { if (live()) rtLost(tok); },
       open: () => {
@@ -4583,7 +4725,8 @@ async function rtBegin(f) {
   } catch (e) { if (live()) rtFail(tok, String((e && e.message) || e).slice(0, 180)); }
 }
 function rtMic() {
-  if (!rt.on || !rt.greeted || call.state === "off" || call.state === "ending" || call.state === "thinking") return;
+  if (!rt.on || !rt.greeted || call.state === "off" || call.state === "ending" ||
+      (call.state === "thinking" && !rt.reply)) return;
   if (call.state === "listening") { // a second press: "I have finished"
     rtMicOff();
     if (rt.heard) rtThink(); else { showMe("", false); setState("idle"); }
@@ -4701,6 +4844,227 @@ async function oaProbe(f) {
   oaShut(line, stream);
   oaProbing = false;
   for (const b of buttons) b.disabled = false;
+}
+
+/* OpenAI listens on the realtime line. Only the friend's spoken text goes to
+   ElevenLabs. Start the connection on the ring screen, without buying audio. */
+function warmVoiceConnection() {
+  if (document.querySelector("link[data-warm-voice]")) return;
+  const link = document.createElement("link");
+  link.rel = "preconnect"; link.href = EL; link.crossOrigin = "anonymous";
+  link.dataset.warmVoice = "";
+  document.head.append(link);
+}
+
+// Use the audio element unlocked by the phone tap. Android Chrome can play
+// the first MP3 frames while the rest are still arriving. Other browsers
+// play the same response as a blob, without a second speech request.
+async function playLiveVoice(response, signal, onStart) {
+  const streaming = response.body?.getReader && window.MediaSource?.isTypeSupported?.("audio/mpeg")
+    && /audio\/mpeg/i.test(response.headers.get("content-type") || "");
+  const source = streaming ? new MediaSource() : await response.blob();
+  if (signal.aborted) return;
+  const el = audioEl(), url = URL.createObjectURL(source);
+  return new Promise((resolve, reject) => {
+    let started = false, closed = false, reader, buffer;
+    function close(error) {
+      if (closed) return;
+      closed = true;
+      signal.removeEventListener("abort", abort);
+      if (streaming) source.onsourceopen = null;
+      if (buffer) buffer.onupdateend = buffer.onerror = null;
+      reader?.cancel().catch(() => {});
+      el.onplaying = el.onended = el.onerror = null;
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+      URL.revokeObjectURL(url);
+      if (error) reject(error); else resolve();
+    }
+    const abort = () => close(new Error("목소리 연결 시간이 길어졌어요"));
+    const failed = () => close(new Error("목소리를 재생하지 못했어요"));
+    signal.addEventListener("abort", abort, { once: true });
+    if (streaming) {
+      source.onsourceopen = () => {
+        if (closed || buffer) return;
+        try {
+          reader = response.body.getReader();
+          buffer = source.addSourceBuffer("audio/mpeg");
+          buffer.onerror = failed;
+          // Append only after the previous write finishes. Network chunks
+          // need not line up with MP3 frames.
+          async function push() {
+            try {
+              const { value, done } = await reader.read();
+              if (closed) return;
+              if (done) source.endOfStream();
+              else buffer.appendBuffer(value);
+            } catch { failed(); }
+          }
+          buffer.onupdateend = push;
+          push();
+        } catch { failed(); }
+      };
+    }
+    el.onplaying = () => {
+      if (started || closed) return;
+      started = true;
+      onStart(el);
+    };
+    el.onended = () => started ? close() : failed();
+    el.onerror = failed;
+    try {
+      el.muted = voice.muted;
+      el.src = url;
+      el.play()?.catch(failed);
+    } catch { failed(); }
+  });
+}
+
+// One owner for the lifetime of a reply, including any speech still playing
+// after response.done. Cancellation also invalidates already resolved promises.
+function liveVoiceReply(friend) {
+  let cancelled = false, sealed = false, finished = false;
+  let raw = "", sent = "", playback = Promise.resolve(), active = null;
+  let device = false, guard = 0;
+  const jobs = new Set();
+  function cancel() {
+    cancelled = true;
+    clearTimeout(guard);
+    for (const ctl of jobs) ctl.abort();
+    if (device) stopSpeaking();
+    active = null;
+  }
+
+  function shape() {
+    if (!active || !rt.speaking) return null;
+    const { el, tl, offset } = active;
+    // Streaming duration may be infinite at first. Switch to the measured
+    // duration once known, never moving the highlighted words backwards.
+    const d = el.duration;
+    const ms = d > 0 && Number.isFinite(d) ? tl.spoken * el.currentTime/d : el.currentTime*1180;
+    const pose = sampleTimeline(tl, ms);
+    rt.mouth.idx = Math.max(rt.mouth.idx, offset + pose.idx);
+    return el.paused || el.readyState < 2 ? { o: 0, w: .5 } : pose;
+  }
+
+  // Limit each reply to two speech requests. Fetch the tail while the first
+  // sentence plays, but always use the speaker in the original order.
+  function enqueue(text, whole) {
+    const ctl = new AbortController();
+    jobs.add(ctl);
+    const audio = !voice.muted && cloudOn(friend)
+      ? elSpeech(cloud.voices[friend.id], text, cloud.key, cloud.model, ctl.signal, true).catch(error => ({ error })) : null;
+    playback = playback.then(async () => {
+      if (cancelled) return;
+      // A prefetched sentence may wait behind a long line. Only count the
+      // time the child is waiting for sound, not the previous line's audio.
+      const timer = setTimeout(() => ctl.abort(), 7000);
+      let started = false, drain = 0;
+      try {
+        const result = await audio;
+        if (cancelled) return;
+        if (result?.error) throw result.error;
+        if (result) {
+          await playLiveVoice(result, ctl.signal, el => {
+            if (cancelled) return;
+            started = true;
+            clearTimeout(timer);
+            drain = setTimeout(() => ctl.abort(), Math.max(12000, text.length * 400 + 4000));
+            cloud.fails = 0;
+            if (cloud.problem) { cloud.problem = ""; renderStatus(); }
+            const offset = whole.length - text.length;
+            active = { el, tl: buildTimeline(text), offset };
+            rtSpeaking();
+            rt.said = whole; rt.mouth.idx = offset; rtCaption();
+          });
+          if (ctl.signal.aborted && !cancelled) throw new Error("목소리 연결 시간이 길어졌어요");
+          if (!cancelled && started) {
+            rt.mouth.idx = whole.length;
+            revealCaption(whole.length);
+          }
+          return;
+        }
+      } catch (e) {
+        if (cancelled) return;
+        cloud.fails++;
+        cloud.problem = ctl.signal.aborted ? "목소리 연결 시간이 길어졌어요" : e.message;
+        ctl.abort();
+        renderStatus();
+        // Do not repeat words the child already heard.
+        if (started) text = whole.slice(rt.mouth.idx).trim();
+      } finally {
+        clearTimeout(timer); clearTimeout(drain);
+        jobs.delete(ctl);
+        active = null;
+      }
+      if (cancelled || !text) return;
+      device = true;
+      rtSpeaking();
+      rt.said = whole;
+      await sayDevice(text, rtFeel(text));
+      device = false;
+      if (!cancelled) rt.mouth.idx = whole.length;
+    });
+  }
+
+  function flush(last) {
+    // Don't read a stage direction out loud, even when its closing bracket
+    // hasn't reached the phone yet.
+    const line = cleanSay(raw.replace(/\([^)]*(?:\)|$)|\[[^\]]*(?:\]|$)/g, " "));
+    if (!line || !line.startsWith(sent)) return;
+    let part = line.slice(sent.length).trim();
+    if (!last) {
+      if (sent) return;
+      const boundary = part.match(/[!?。！？…]+|\.(?!\d)/);
+      if (!boundary) return;
+      part = part.slice(0, boundary.index + boundary[0].length);
+    }
+    if (!/[가-힣a-z0-9]/i.test(part)) return;
+    sent = line.slice(0, line.indexOf(part, sent.length) + part.length);
+    enqueue(part, sent);
+  }
+  // Once the first sentence starts playing, the normal thinking timer stops.
+  // A missing text.done or response.done must not keep the mic closed forever.
+  function expectEnd() {
+    clearTimeout(guard);
+    guard = setTimeout(() => {
+      if (!cancelled && !finished) { rt.busy = false; finish({}); }
+    }, 8000);
+  }
+  function append(delta) {
+    if (cancelled || sealed) return;
+    raw += delta;
+    flush(false);
+    if (sent) expectEnd();
+  }
+  function complete(text) {
+    if (cancelled || sealed) return;
+    if (text) raw = text;
+    flush(true);
+    sealed = !!sent;
+    if (!finished) expectEnd();
+  }
+  function finish(result) {
+    if (cancelled || finished) return;
+    finished = true;
+    const output = result.output?.flatMap(item => item.content || [])
+      .filter(part => part.type === "output_text" || part.type === "text")
+      .map(part => part.text).join("");
+    complete(output);
+    clearTimeout(guard);
+    if (!sent) {
+      sent = AGAIN.say;
+      enqueue(sent, sent);
+    }
+    call.log.push({ who: "friend", text: sent });
+    playback.then(() => {
+      if (cancelled) return;
+      rt.reply = null;
+      rtQuiet();
+    });
+  }
+  return { append, complete, finish, shape, cancel };
 }
 init();
 })();
