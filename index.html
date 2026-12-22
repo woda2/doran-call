@@ -208,6 +208,10 @@ body:has(.ring[data-ringing="santa"]:not([hidden])){
 .friend[data-visit="highfive"]~.invite{inset:29% 38% 35% 0;border-radius:12%}
 .friend[data-visit="playmates"]~.invite{inset:10% 0 35%;border-radius:0}
 .friend[data-visit="playmates"]~button:not(.invite){z-index:1}
+.friend[data-visit="giftChoice"]~button:not(.gift-pick){z-index:1}
+.friend[data-duo]>.fx,.friend[data-beat="ponder"]>.fx-dots,.friend[data-beat="sleepFace"]>.fx-zzz{visibility:hidden}
+@media(max-aspect-ratio:1/2){.friend[data-duo]~button:not(.invite){scale:.82;transform-origin:right top}}
+@media(prefers-reduced-motion:reduce){.stage .portrait .actor{animation:none;transition:none}}
 .stage>button:not(.invite){position:absolute;top:var(--play-top);right:var(--gutter);width:var(--play-size);aspect-ratio:1;
   border:2px solid white;border-radius:50%;box-shadow:0 3px 0 #067c97,0 5px 12px #042c5355;
   padding:0;touch-action:manipulation;transition:transform .15s}
@@ -580,7 +584,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <ul class="friends" id="friendList"></ul>
     <details class="grown">
       <summary>
-        <strong>보호자께 <span class="ver">· 버전 23</span></strong>
+        <strong>보호자께 <span class="ver">· 버전 24</span></strong>
         <span class="status-toggle">통화 상태 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="guardian-note">친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</span>
         <span class="notice" id="noticeLine" role="status" hidden></span>
@@ -964,7 +968,7 @@ const FORMATIONS = [
 const MAGIC_ITEMS = { mari: "진주조개", songi: "눈사람", parang: "보물 상자", santa: "선물 상자" };
 const flockName = id => id === "santa" ? "펭귄" : id === "songi" ? "새" : "물고기";
 function playRules(id) {
-  return `아이가 마법을 보여 달라고 하면 네 손에 나타나는 ${MAGIC_ITEMS[id]} 이야기를 해. 함께 노래할 때는 마라카스를 흔들어. ${flockName(id)} 친구를 부르면 올 때마다 색깔과 마릿수, 놀이가 달라져. 아이가 직접 고른 것만 말해. 나머지는 미리 짐작하지 말고 함께 살펴봐. 같은 인사말을 반복하지 마. 관련 있는 말만 짧게 해.`;
+  return `${gameHint(id)} 아이가 마법을 보여 달라고 하면 네 손에 나타나는 ${MAGIC_ITEMS[id]} 이야기를 해. 함께 노래할 때는 마라카스를 흔들어. ${flockName(id)} 친구를 부르면 올 때마다 색깔과 마릿수, 놀이가 달라져. 아이가 직접 고른 것만 말해. 나머지는 미리 짐작하지 말고 함께 살펴봐. 같은 인사말을 반복하지 마. 관련 있는 말만 짧게 해.`;
 }
 // Draw without replacement, even when another call starts on this page.
 // A specific game requested by the child always wins over the shuffled order.
@@ -1078,7 +1082,107 @@ function companionReply(id, { move, cast, take }) {
   }
   return options[move][take];
 }
+// Director cues for the little conversations that span several turns.
+// Keep the child's choice stable when they say “again”. Only the performance changes.
+const DUETS = ["duoPeek", "duoTalk", "duoWave"];
+const EXPRESSIVE = ["attend", "ponder", "sleepFace", "sadFace", "farewell"];
+const SPECIAL = [...DUETS, ...EXPRESSIVE, "colorHug", "whisper", "noseTap", "giftChoice"];
+function friendGames(id) {
+  const listening = ["내 얘기 들어 줘", "생각해 봐", "졸린 표정 보여 줘", "슬픈 표정 보여 줘", "작별 인사해 줘"];
+  const duo = ["마리랑 파랑이 같이 나와", "둘이 번갈아 말해 줘", "둘이 같이 인사해 줘"];
+  return [...({
+    mari: ["까만 물고기 안아 줘", "빨간 물고기 안아 줘", ...duo],
+    songi: ["파랑새가 귓속말해 줘", "새를 어깨에 앉혀 줘"],
+    parang: ["물고기랑 코 뽀뽀", "물고기 띄워 줘", ...duo],
+    santa: ["선물 고를래", "빨간 선물 열어 줘", "파란 선물 열어 줘"],
+  })[id], ...listening];
+}
+function gameHint(id) {
+  const sea = "마리와 파랑이는 함께 나올 수 있어. 둘이 말할 때 한마디씩 번갈아 해. 이름표나 설명을 읽지 마.";
+  return ({
+    mari: sea + " 아이가 고른 색 물고기를 안아 줄 수 있어.",
+    parang: sea + " 물고기를 띄워서 코를 맞댈 수 있어.",
+    songi: "파랑새가 어깨에 올라와 귓속말할 수 있어.",
+    santa: "선물을 달라고 하면 빨강과 파랑 중 하나를 고르게 해. 색을 고르면 그 색만 열어. 상자 안에 뭐가 있는지는 미리 말하지 마.",
+  })[id];
+}
+function giftColor(line) {
+  const red = COLORS.red.test(line), blue = /파랑|파란|파래|파랗|푸른|블루/.test(line);
+  if (red !== blue) return red ? "red" : "blue";
+}
+function newRequest(id, line, last) {
+  const fish = /물[고꼬괴][기끼]/.test(line);
+  const color = Object.keys(COLORS).find(k => COLORS[k].test(line));
+  if (id === "mari" || id === "parang") {
+    // “한 마리” is a count, not a request to invite Mari.
+    const who = line.replace(/(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|여러|몇|\d+)마리/g, "");
+    const other = id === "mari" ? /파랑이|파랑아/ : /마리/;
+    const pair = other.test(who) && (/같이|함께|보여|만나|인사|나와|불러|어디|보고싶|안녕|바꿔|까꿍|전화|데려|깜짝|번갈|오라고/.test(who) ||
+        /마리/.test(who) && /파랑이|파랑아/.test(who)) ||
+      /둘이|둘다|둘같이|두친구|같이받아/.test(line) && (last?.name !== "playmates" || /말해|인사|번갈|나와|전화/.test(line)) ||
+      DUETS.includes(last?.name) && /번갈아|교대|같이인사|볼맞대|깜짝등장/.test(line);
+    if (pair && !fish && !/친구들|두마리|거북|해마|문어|꽃게|고래|해파리/.test(line)) {
+      if (/인사|안녕|흔들|볼맞대|볼을맞대|빠이/.test(line)) return { name: "duoWave" };
+      if (/말해|대화|얘기|이야기|번갈|교대|수다/.test(line)) return { name: "duoTalk" };
+      return { name: "duoPeek" };
+    }
+    if (id === "mari" && /안아|꼬옥|포옹|껴안/.test(line) && !/거북|해파리|해마|나를|나도/.test(line)) {
+      const remembered = last?.name === "playmates" && last.cast.length === 1 ? last.cast[0] : last?.color;
+      if (color || remembered && (fish || /그친구|얘를|얘도|그아이|^(꼭|꼬옥)?안아/.test(line))) {
+        return { name: "colorHug", color: color || remembered };
+      }
+    }
+    if (id === "parang" && (/코(에|로|를|끝|끝을|랑|하고|끼리)?(톡|뽀뽀|인사|맞대|맞추|콩)|코끝|코와코/.test(line) ||
+        fish && /띄워|던져|올려|받아줘/.test(line))) return { name: "noseTap" };
+  }
+  if (id === "songi" && /귓속말|귀속말|어깨|소곤소곤|속닥속닥/.test(line)) return { name: "whisper" };
+  if (id === "santa" && /선물|상자골|상자열/.test(line) && !/마법/.test(line) && !TOURS[id].some(t => t.match.test(line))) {
+    return { name: "giftChoice", selected: giftColor(line) };
+  }
+  if (/귀(를|에손)?기울|얘기들어|이야기들어|잘들어|듣고있|내말들|손을?귀에|귀에손/.test(line)) return { name: "attend" };
+  if (/생각해|곰곰|고민해|고민하는|턱을?괴|번뜩/.test(line)) return { name: "ponder" };
+  if (/졸린|졸려|하품|졸음|잠오는표정/.test(line)) return { name: "sleepFace" };
+  if (/슬픈(눈|얼굴|표정)|울상|시무룩/.test(line)) return { name: "sadFace" };
+  if (/작별|헤어질때|잘가인사|끝인사|마지막인사/.test(line)) return { name: "farewell" };
+}
+function chooseGift(face, line, previous) {
+  const offer = face.giftOffer;
+  // Never let a friend's own caption choose a present on the child's behalf.
+  if (!offer || previous !== undefined || /다시|다른|두개|또보여/.test(line)) return false;
+  const color = giftColor(line);
+  const side = /왼쪽|왼편|첫번/.test(line) ? 0 : /오른쪽|오른편|두번/.test(line) ? 1 : -1;
+  if (!offer.selected && (color || side >= 0) && !/물고기|새친구|모자|풍선|눈사람|순록|곰인형/.test(line)) {
+    offer.selected = color || offer.colors[side];
+    face.playTurn = call.childTurns;
+    face.lastPlay.selected = offer.selected;
+    return true;
+  }
+  return false;
+}
+function gameReply(play) {
+  const words = {
+    attend: ["응, 듣고 있어.", "귀를 쫑긋!", "천천히 말해 줘."],
+    ponder: ["음, 생각났어!", "아하, 알겠다!", "가만, 좋은 생각이 났어!"],
+    sleepFace: ["하암, 졸려.", "눈이 스르르.", "꾸벅꾸벅."],
+    sadFace: ["입이 삐죽.", "눈이 촉촉해.", "시무룩한 얼굴이야."],
+    farewell: ["다음에 또 만나!", "또 전화해 줘!", "안녕, 잘 가!"],
+    colorHug: ["품에 쏙 들어왔어.", "꼬옥 안아 줄게.", "우리 친구, 따뜻해!"],
+    whisper: ["새가 뭐라고 했게?", "어깨가 간질간질!", "짹짹, 반갑대!"],
+    noseTap: ["코가 닿았어!", "둥실둥실, 톡!", "내 코가 간지러워!"],
+    duoPeek: ["어디 있지? 까꿍!", "여기 봐, 짠!", "친구가 왔어!"],
+    duoTalk: ["우리 같이 왔어! 나도 안녕!", "뭐 하고 놀까? 헤엄치자!", "같이 놀자! 응, 좋아!"],
+    duoWave: ["우리 둘이 인사할게!", "안녕! 반가워!", "우리 같이 손 흔들자!"],
+    giftChoice: play.selected ? ["짜잔, 열렸어!", "선물이 나왔네!", "뭐가 나왔을까?"] :
+      ["빨강이랑 파랑, 뭘 고를까?", "어느 선물 열어 볼까?", "마음에 드는 색을 골라 봐."],
+  };
+  return words[play.name]?.[play.take];
+}
+function nextPerformance(id, name) {
+  return drawNext(id + "-performance-" + name, [0,1,2]);
+}
 function choosePlay(id, line, last) {
+  const special = newRequest(id, line, last);
+  if (special) return special;
   const trip = TOURS[id].find(t => t.match.test(line));
   if (trip) return { name: "reef", tour: trip.key };
   const companions = companionRequest(id, line, last);
@@ -1099,6 +1203,7 @@ function playAlong(text, previous) {
   const line = compactLine(text);
   if (stopPlay.test(line)) {
     face.lastTrip = null;
+    face.giftOffer = null;
     face.lastPlay = null;
     face.cue = null;
     face.reaction = null;
@@ -1107,7 +1212,12 @@ function playAlong(text, previous) {
   }
   const id = call.friend.id;
   const prior = face.lastPlay;
+  if (id === "santa" && chooseGift(face, line, previous)) return;
+  // A streamed reply is never a second instruction for an active choice.
+  if (previous !== undefined && (face.giftOffer ||
+      (face.playTurn === call.childTurns && SPECIAL.includes(prior?.name)))) return;
   let request = choosePlay(id, line, prior);
+  if (previous !== undefined && request.name === "giftChoice") delete request.selected;
   if (previous === undefined && !request.name && playAgain.test(line.replace(/^(마리야|송이야|파랑아|파랑이야|산타할아버지)/, "")))
     request = prior?.request || { name: "reef", tour: face.lastTrip?.tour || TOURS[id][0].key };
   const time = performance.now();
@@ -1117,8 +1227,13 @@ function playAlong(text, previous) {
     // A child's explicit color, number or movement can still correct an early guess.
     const requested = cue.tour && requestedAct(cue.tour, line);
     if (face.playTurn === call.childTurns && prior?.name === cue.name && prior.tour === cue.tour) {
+      if (cue.name === "giftChoice" && face.giftOffer && previous === undefined) {
+        prior.request = request;
+        return;
+      }
       const size = cue.colors && Math.max(cue.count || 0, cue.colors.length);
-      const correction = (requested && requested !== prior.act) ||
+      const correction = (cue.color && cue.color !== prior.color) || (cue.selected && cue.selected !== prior.selected) ||
+        (requested && requested !== prior.act) ||
         (cue.formation && cue.formation !== prior.formation) || (cue.move && cue.move !== prior.move) ||
         (size && size !== prior.cast.length) || (cue.plural && prior.cast.length === 1 && !size) ||
         cue.colors?.some(color => !prior.cast.includes(color));
@@ -1129,11 +1244,20 @@ function playAlong(text, previous) {
     }
     face.playTurn = call.childTurns;
     if (cue.tour) cue.act = nextAct(cue.tour, requested);
+    if (SPECIAL.includes(cue.name)) {
+      cue.take = nextPerformance(id, cue.name);
+      if (cue.name === "giftChoice") cue.colors = ["red","blue"];
+    }
     if (cue.name === "playmates") Object.assign(cue, planPlaymates(id, request));
     if (cue.name === "flock") cue.formation = drawNext(id + "-flock", FORMATIONS.map(row => row[0]), cue.formation);
     face.lastTrip = cue.tour ? cue : null;
     face.lastPlay = { ...cue, request };
     face.cue = { ...cue, time };
+    face.giftOffer = cue.name === "giftChoice" ? face.cue : null;
+    if (SPECIAL.includes(cue.name)) {
+      face.reaction = face.expression = null;
+      return;
+    }
   }
   if (cue.tour || cue.name === "playmates") return;
   const expression = /윙크|찡긋/.test(line) ? "wink" : /웃어|웃자|깔깔|하하하/.test(line) ? "laugh"
@@ -1161,7 +1285,7 @@ function revealCaption(i) {
 }
 function callChips(id) {
   const guest = flockName(id);
-  return ["안녕!", guest + " 친구 보여 줘", "또 보여 줘", ...TOURS[id].map(t => t.chip), ...(id === "mari" ? ["거북 할아버지 안녕!"] : []),
+  return ["안녕!", guest + " 친구 보여 줘", "또 보여 줘", ...friendGames(id), ...TOURS[id].map(t => t.chip), ...(id === "mari" ? ["거북 할아버지 안녕!"] : []),
     "빨간 " + guest + (id === "santa" ? "이랑" : "랑") + " 까만 " + guest, "파란 " + guest + " 빙글빙글", "하이파이브", "손 흔들어 줘", "토닥토닥",
     id === "songi" ? "새 친구들 불러 줘" : id === "santa" ? "펭귄들 불러 줘" : "물고기 떼 보여 줘", "마법 보여 줘", "박수 짝짝", "윙크해 줘",
     "까꿍!", "안아 줘", "사랑해", "무지개 보여 줘", "노래 불러 줘", "오늘 뭐 했어?", "이야기 들려줘",
@@ -1174,6 +1298,9 @@ function playReply() {
   if (stopPlay.test(line)) return;
   const reply = say => ({ face: "happy", say, promise: "" });
   const play = call.face.lastPlay;
+  if (play && call.face.playTurn === call.childTurns && SPECIAL.includes(play.name)) {
+    return reply(gameReply(play));
+  }
   if (play?.name === "playmates" && call.face.playTurn === call.childTurns)
     return reply(companionReply(call.friend.id, play));
   const trip = call.face.lastTrip;
@@ -1899,6 +2026,8 @@ function loadPortrait(face, id) {
       || (mood === "curious" && now - face.emotionAt < 1050);
     // Eyelids ease back open after a smile. A regular blink may interrupt it.
     smileLids = Math.max(0, Math.min(1, smileLids + (smile ? -dt/95 : dt/145)));
+    // Portrait art already includes the sleepy and sad eyelids. Only a real
+    // blink or a closed-eye smile should replace them with the blink frames.
     const gap = Math.min(blink, smileLids);
     const expression = now < face.expression?.until ? face.expression.name : face.look || (lookingUp ? "think"
       : mood === "sleepy" ? "sleep" : mood === "sad" ? "sad"
@@ -2723,6 +2852,679 @@ function performGesture(name, t, quiet, take, show, face, tapAge, glint) {
 }
 
 // A brief visit uses the face clock, so it stops with the call and has no outstanding timers.
+// Articulated close-up gestures. Landmarks below use the original 1024 × 1536
+// portrait coordinates. The eyes and speaking mouth stay on their own layers.
+function makeListeningArm(id, actor, drawings) {
+  const required = { mari: ["lower","palms"], songi: ["reach"], parang: ["reach"], santa: ["hello"] };
+  if (required[id].some(k => !drawings[k])) return;
+  const arm = svgPart(actor, "g", { class: "listening-arm", "pointer-events": "none" });
+  const defs = svgPart(arm, "defs");
+  // Reuse the loaded images without extra downloads or extra decoded sheets.
+  let count = 0;
+  function cut(parent, key, path) {
+    const name = "joint-" + id + "-" + count++;
+    const clip = svgPart(defs, "clipPath", { id: name });
+    svgPart(clip, "path", { d: path });
+    const image = key ? drawings[key] : actor.firstElementChild;
+    return svgPart(parent, "image", { href: image.getAttribute("href"),
+      y: image.getAttribute("y"), width: 1024, height: image.getAttribute("height"), "clip-path": "url(#" + name + ")" });
+  }
+  // The shoulder stays attached while the wrist turns independently.
+  let move;
+  if (id === "mari") {
+    // Keep the illustrated sleeve and elbow. The other pose supplies the
+    // narrow patch of hair behind the forearm as it swings up.
+    cut(arm, "lower", "M20 704H386V1240L150 1210L47 1010Z");
+    cut(arm, "palms", "M32 704H281V947L265 1009L240 1053L236 1077Q216 1110 174 1094L54 1068Z");
+    const skin = svgPart(defs, "linearGradient", { id: "forearm", x1: 0, y1: 0, x2: 1, y2: 0 });
+    for (const [offset, color] of [[0,"#ffdab3"],[.11,"#ffbd9e"],[.4,"#fda98c"],[.82,"#e79578"],[1,"#bd736d"]])
+      svgPart(skin, "stop", { offset, "stop-color": color });
+    const fore = svgPart(arm, "path", { d: "M-27 3 Q-43 166 -35 223 C-27 253 29 253 35 223 Q44 175 27 3Z", fill: "url(#forearm)" });
+    const palm = cut(arm, null, "M205 933Q194 915 183 902L160 842L144 804Q138 791 149 793Q159 795 183 833L164 769Q163 754 175 762L202 815L188 749Q190 734 201 745Q210 756 221 808L220 753Q225 738 234 751L249 829Q260 798 279 798Q290 798 281 811L272 859Q269 882 257 908L257 930Q226 943 205 933Z");
+    const bone = (node, x, y, ex, ey, height) => {
+      const angle = Math.atan2(x-ex, ey-y) * 180 / Math.PI;
+      node.setAttribute("transform", `translate(${x} ${y}) rotate(${angle}) scale(1 ${Math.hypot(ex-x,ey-y)/height})`);
+    };
+    move = (p, chin, roll, wave) => {
+      const wx = 236 + (chin ? 127 : 54)*p + 23*wave, wy = 914 - (chin ? 65 : 166)*p;
+      const ex = 262, ey = 1074;
+      bone(fore, wx, wy, ex, ey, 220);
+      palm.setAttribute("transform", `translate(${wx} ${wy}) rotate(${(chin ? 51 : 12)*p + roll}) translate(-231 -915)`);
+    };
+  } else if (id === "santa") {
+    // Rotate the fur cuff, sleeve and glove as a unit about the elbow.
+    cut(arm, "hello", "M0 1070L114 1107Q116 1198 224 1225L234 1536H0Z");
+    const sleeve = cut(arm, null, "M54 955Q158 952 192 988L205 1180Q116 1161 15 1186L24 1092Q13 1028 54 955Z");
+    const mitten = cut(arm, "hello", "M127 953Q126 831 199 825Q282 801 282 949Q340 889 354 934Q359 962 292 1036Q300 1160 209 1186Q97 1193 71 1084Q56 984 127 953Z");
+    move = (p, chin, roll, wave) => {
+      const x = 211 + (chin ? 114 : 66)*p + wave*29, y = 1060 - (chin ? 133 : 248)*p;
+      const rise = 1130-y, reach = x-122;
+      const angle = Math.atan2(reach, rise)*180/Math.PI;
+      sleeve.setAttribute("transform", `translate(${x} ${y}) rotate(${angle}) scale(1 ${Math.hypot(reach,rise)/145}) translate(-110 -981)`);
+      mitten.setAttribute("transform", `translate(${x} ${y}) rotate(${(chin ? 21 : -2)*p + roll}) translate(-180 -1060)`);
+    };
+  } else {
+    const bird = id === "songi";
+    cut(arm, "reach", bird ? "M0 704H226L326 905L177 1033H0Z" : "M0 704H189L237 930L175 977L118 950L66 948H0Z");
+    const flipper = cut(arm, null, bird
+      ? "M219 1053C143 1006 77 885 118 792Q161 711 249 833Q288 895 312 953Q297 1029 219 1053Z"
+      : "M189 1001Q55 933 48 782Q55 695 181 789Q244 831 240 955Q238 1024 189 1001Z");
+    const [x,y] = bird ? [254,975] : [190,954];
+    move = (p, chin, roll, wave) => {
+      const angle = p * (chin ? (bird ? 64 : 78) : (bird ? 24 : 39)) + roll;
+      flipper.setAttribute("transform", `translate(${x + wave*21 + (chin ? 48 : 24)*p} ${y-26*p}) rotate(${angle}) scale(1 ${1+p*(chin ? .24 : .49)}) translate(${-x} ${-y})`);
+    };
+  }
+  return { arm, move };
+}
+
+function makeExpressions({id, face, svg, actor, show, drawings}) {
+  let name, take, rig, spark;
+  function clear() {
+    if (!name) return;
+    if (rig) rig.arm.style.display = "none";
+    if (spark) spark.remove();
+    spark = null;
+    name = "";
+    delete svg.dataset.beat;
+    delete svg.dataset.beatTake;
+    for (const k of ["rotate", "scale", "translate"]) actor.style.removeProperty(k);
+  }
+  function start(cue) {
+    clear();
+    ({ name, take } = cue);
+    svg.dataset.beat = name;
+    svg.dataset.beatTake = take;
+    if (name === "sleepFace") {
+      spark = svgPart(svg, "g", { class:"dream", opacity:0 });
+      svgPart(spark, "path", { d:"M3-17A17 17 0 1 0 17 8A16 16 0 0 1 3-17", fill:"#ffe582", stroke:"white","stroke-width":1.6 });
+      for (let j=0;j<=take;j++) svgPart(spark, "path", {d:star(17-j*7,-16-j*8,6-j,2,4,0),fill:"white"});
+    }
+    if (name === "sadFace") {
+      // The glimmer follows the cheek, even as the head tilts.
+      const [x,y] = { mari:[379,585], songi:[359,638], parang:[333,632], santa:[385,533] }[id];
+      spark = svgPart(actor, "g", { class:"glimmer", opacity:0 });
+      for (const side of [[x],[1024-x],[x,1024-x]][take]) {
+        const drop = svgPart(spark,"g",{transform:`translate(${side} ${y})`});
+        svgPart(drop,"path",{d:"M0-10Q-28 18 0 22Q27 18 0-10",fill:"#8be2ff","fill-opacity":.83,stroke:"white","stroke-width":2});
+        svgPart(drop,"circle",{cx:-4,cy:7,r:3,fill:"white"});
+      }
+    }
+    if (name === "ponder") {
+      spark = svgPart(svg, "g", { class: "idea", opacity: 0 });
+      for (let j = 0; j < 3; j++) {
+        const r = [17,7,4][j];
+        svgPart(spark, "path", { d: star([0,-14,18][j],[0,-17,12][j],r,r*.28,4,0),
+          fill: ["#ffe06b","#f8f195","#ffbd51"][take], stroke: "white", "stroke-width": 1.4 });
+      }
+    }
+  }
+  function draw(t, quiet, speaking) {
+    const bye = name === "farewell", chin = name === "ponder";
+    const duration = bye ? 3.65 : chin ? 2.65 : 3.0;
+    if (t >= duration) return true;
+    const pulse = (at, span) => ease((t-at)/span*2) - ease((t-at)/span*2-1);
+    const blend = quiet ? 1 : ease(Math.min(t, duration - t)/.36);
+    // One long nod, two little nods or a tilt with a wink.
+    const nod = take === 0 ? pulse(.63,.63)+.8*pulse(1.29,.56)
+      : take === 1 ? 1.1*pulse(.8,1.03) : .72*pulse(1.0,.51)+pulse(1.72,.5);
+    let y = 0, lean = 0, tilt = 0, roll = 0, wave = 0;
+    let hand = blend;
+    if (name === "sleepFace" || name === "sadFace") {
+      const sleepy = name === "sleepFace";
+      face.look = sleepy ? "sleep" : "sad";
+      y = (sleepy ? 21 : 10)*nod;
+      lean = take === 2 ? .022*blend : 0;
+      tilt = [1.1,-1.65,.25][take]*blend;
+      if (!quiet && sleepy && nod > .77) face.look = "closed";
+      const phase = quiet ? .55 : ease((t-.42)/(1.65+take*.26));
+      spark.setAttribute("opacity", quiet ? 1 : blend*ease(phase*5)*ease((1-phase)*4));
+      if (sleepy) {
+        const x = [122,253,135][take], dx = 13*Math.sin(phase*2*Math.PI);
+        spark.setAttribute("transform", `translate(${x+dx} ${209-66*phase}) rotate(${take*14-45*phase}) scale(${.59+.4*phase})`);
+      } else spark.setAttribute("transform", `translate(0 ${[52,74,38][take]*phase})`);
+      hand = 0;
+    } else if (chin) {
+      const idea = [1.22,1.61,1.39][take];
+      const aha = pulse(idea,.82);
+      hand *= 1 - ease((t-idea)/.46);
+      tilt = [1.8,-1.2,1][take]*hand;
+      roll = (take-1)*6*hand;
+      y = 9*hand-17*aha;
+      lean = .044*aha;
+      face.look = t < idea ? "think" : t < idea+.48 ? "wow" : take === 1 ? "wink" : "laugh";
+      const size = quiet ? .88 : ease((t-idea)/.2)*ease((duration-t)/.4);
+      spark.setAttribute("opacity", size);
+      spark.setAttribute("transform", `translate(${take === 1 ? 128 : 260} ${168-aha*10}) scale(${size})`);
+    } else if (bye) {
+      const beats = [2,3,4][take], end = [2.23,2.6,2.92][take];
+      wave = Math.sin(Math.PI*2*beats*ease((t-.08)/end))*blend;
+      hand *= .44;
+      roll = 23*wave;
+      tilt = [1.2,-1.6,.4][take]*blend;
+      lean = [.04,.028,.053][take]*ease(t/1.1)*blend;
+      y = 10*nod;
+      if (t > end && t < end+.46) face.look = ["wink","laugh","closed"][take];
+    } else {
+      tilt = [-1.55,1.2,-.95][take]*hand;
+      y = 16*nod;
+      lean = (.019+.014*nod)*blend;
+      roll = [0,-8,6][take]*hand;
+      if (take === 2 && t > .64 && t < 1.03) face.look = "wink";
+      if (take === 1 && t > .32 && t < .97) face.look = "left";
+      if (take === 0 && nod > .91) face.look = "soft";
+    }
+    if (hand > 0 && (!quiet || !bye)) {
+      rig ||= makeListeningArm(id, actor, drawings);
+      if (rig) {
+        show(null);
+        rig.arm.style.display = "";
+        rig.move(quiet ? 1 : hand, chin, quiet ? 0 : roll, quiet ? 0 : wave);
+      } else show("hello");
+    } else {
+      if (rig) rig.arm.style.display = "none";
+      show(quiet && bye ? "hello" : null);
+    }
+    if (!quiet) {
+      actor.style.rotate = tilt.toFixed(2)+"deg";
+      actor.style.translate = "0 "+y.toFixed(1)+"px";
+      actor.style.scale = (1+lean).toFixed(3);
+    }
+    return false;
+  }
+  return { start, draw, clear };
+}
+
+// The visitor moves in the portrait's own coordinate system, so a landing
+// stays on a fingertip, shoulder or nose while the portrait breathes.
+function makePals({id, face, svg, actor, show}) {
+  const fish = id === "mari", bird = id === "songi";
+  let layer, guest, frames, flecks, sleeves, take;
+
+  function start(cue) {
+    if (layer) clear();
+    take = cue.take ?? 0;
+    layer = svgPart(actor, "g", { class: "pal-scene", transform: "scale(2.56) translate(0 -56)",
+      "pointer-events": "none", "aria-hidden": "true" });
+    guest = svgPart(layer, "g");
+    if (fish) {
+      // Keep the exact fish that came to play. Draw it over the open-palms
+      // pose, then lay ONLY the cupped hands and arms over its fins.
+      guest.setAttribute("clip-path", "url(#play-cell)");
+      const frame = svgPart(guest, "use", { href: "#play-sheet", y: -32 - 64*Object.keys(COLORS).indexOf(cue.color || "red") });
+      frames = [frame];
+      sleeves = {};
+      // Coordinates are in each original arm drawing's pixel grid.
+      const masks = {
+        catch: [640,480,"M0 286Q140 282 166 265L205 266Q208 251 218 244Q232 237 226 256L221 265Q231 265 250 248Q269 237 259 254L256 259Q278 241 278 257Q289 253 286 266L284 272H308Q310 264 317 267Q320 260 328 265Q331 258 342 266Q354 275 382 258Q367 250 379 246Q391 243 400 257L410 253L415 127H640V480H0Z"],
+        lift: [640,480,"M0 272Q126 291 200 204Q219 162 244 143Q265 131 251 150L246 156Q274 130 273 147L256 164Q281 145 278 162L253 187Q282 168 276 184L263 199L294 202Q296 194 308 199Q316 190 329 200Q346 214 372 202Q378 201 380 189Q392 175 393 195L420 199Q500 174 640 168V480H0Z"],
+        hug: [800,650,"M0 349Q156 290 241 248L275 210Q294 166 327 154L331 154L319 170Q371 137 369 157L345 173Q388 148 381 167L346 193Q393 160 379 184L350 207Q386 185 375 204L341 224L348 253L417 256Q423 216 474 193Q498 182 480 206L466 218Q491 213 512 181Q515 177 518 182Q529 176 524 191L525 191L540 187Q634 187 800 91V650H0Z"]
+      };
+      for (const [pose, [width,height,d]] of Object.entries(masks)) {
+        const node = sleeves[pose] = svgPart(layer, "g", { transform: "translate(0 331) scale(" + 400/width + ")", visibility: "hidden" });
+        const clip = svgPart(node,"clipPath",{ id: "pal-" + pose });
+        svgPart(clip,"path",{ d });
+        svgPart(node, "image", { href: picture(id, pose), width, height, "clip-path": "url(#pal-" + pose + ")" });
+      }
+    } else {
+      frames = ["visitor","wave"].map(name => svgPart(guest, "image", {
+        href: picture(id, name), x: -82, y: -44, width: 164, height: 88
+      }));
+    }
+    flecks = Array.from({length:6}, (_, i) => {
+      const g = svgPart(layer, "g", { stroke: "white", "stroke-width": 1.15, "stroke-linejoin": "round" });
+      const heart = i%2 === 0;
+      svgPart(g, "path", { fill: heart ? "#ff6087" : "#ffda56",
+        d: heart ? "M0 9C-18 -2 -8 -13 0 -6C8 -13 18 -2 0 9Z" :
+          bird ? "M-2 3V-9L9-12V4C9 10 0 10 1 5Q2 2 6 2V-7L1-6V6C1 12-8 12-7 7Q-6 3-2 3Z" :
+          "M0-11Q1-1 9 0Q1 1 0 11Q-1 1-9 0Q-1-1 0-11" });
+      return g;
+    });
+  }
+  function clear() {
+    if (!layer) return;
+    layer.remove();
+    layer = guest = frames = flecks = sleeves = null;
+    actor.style.removeProperty("rotate");
+    actor.style.removeProperty("translate");
+    delete svg.dataset.palPose;
+    show(null);
+  }
+  function pose(name) {
+    if (svg.dataset.palPose !== name) {
+      svg.dataset.palPose = name;
+      if (fish) for (const [key, node] of Object.entries(sleeves)) {
+        node.setAttribute("visibility", name === key ? "visible" : "hidden");
+      }
+    }
+    show(sleeves?.[name] ? "palms" : name);
+  }
+  function fly(x,y,scale,angle,dir,frame) {
+    guest.setAttribute("transform", `translate(${x} ${y}) rotate(${angle}) scale(${scale*dir} ${scale})`);
+    if (fish) frames[0].setAttribute("x", -48 - 96*frame);
+    else frames.forEach((node, k) => node.setAttribute("visibility", frame === k ? "visible" : "hidden"));
+  }
+  function twinkle(age,x,y,span=83) {
+    flecks.forEach((dot,i) => {
+      const a = (age-i*.17)/1.36;
+      const visible = a>0 && a<1;
+      dot.setAttribute("visibility",visible ? "visible" : "hidden");
+      if (!visible) return;
+      const side = i%2 ? 1 : -1, reach = span*(.6+.34*a+.19*(i%3));
+      dot.setAttribute("transform", `translate(${x+side*reach+6*Math.sin(7*a)} ${y-61*a+5*(i%3)}) rotate(${side*19*a}) scale(${1.28*Math.sin(Math.PI*a)})`);
+    });
+  }
+  function embrace(t,quiet) {
+    const edge = Math.min(t,5.9-t), out = t>2.95;
+    const side = take===1 && !out ? -1 : 1;
+    const p = ease(edge/1.66), h = ease((edge-1.66)/.49);
+    const inArms = edge>1.54, kiss = edge>2.04;
+    let x = 161 + (out ? 342 : side===1 ? -276 : 343)*(1-p) + 7*h;
+    let y = 459 - 49*h + (take===2 ? 64*Math.sin(2*Math.PI*p) : (take===1 ? -86 : -56)*Math.sin(Math.PI*p));
+    let angle = (out ? -1 : 1)*11*Math.sin(p*Math.PI*2)-5*h;
+    const turning = side<0 && edge>1.05;
+    const snuggle = kiss && (take===0 || (take===1 ? t<2.68 : t>3.02));
+    if (!quiet) {
+      if (take===2 && !out && edge<1.62) angle -= 360*ease((t-.5)/1.1);
+      const nuzzle = Math.sin(4*t)*h;
+      y += 2*nuzzle;
+      actor.style.rotate = ([-1.65,1.25,-1.9][take]*h + .55*nuzzle) + "deg";
+      if (snuggle) face.look = take===2 ? "wink" : "laugh";
+      else if (kiss && !snuggle) face.look = take===1 ? "wink" : "left";
+      else if (Math.abs(x-200)>46) face.look = x<200 ? "left" : "right";
+    }
+    pose(edge<.35 ? "hello" : edge<.61 ? "reach" : edge<1.1 ? "welcome" : !inArms ? "palms" :
+      edge<1.82 ? "catch" : edge<2.11 || (take===1 && t>2.92 && t<3.57) ? "lift" : "hug");
+    let tile = inArms ? (snuggle && !quiet ? 2 : 0) : [0,1,0,3][Math.floor(t*7)%4];
+    if (turning && edge<1.51) tile = Math.abs(edge-1.28)<.095 ? 5 : 4;
+    fly(x,y,1.05+1.15*p+.08*h,angle,turning && edge>1.28 ? 1 : side,tile);
+    twinkle(quiet?-1:t-2,198,414);
+  }
+  function whisper(t,quiet) {
+    const side = take===1 ? -1 : 1;
+    const edge = Math.min(t,6-t), p = ease(edge/1.44);
+    const perched = edge>1.32;
+    // A wide swoop, a short hop from the other side, or two landings.
+    const hop = take===2 ? 42*Math.sin(Math.PI*ease((t-2.23)/.59)) : 0;
+    const lean = ease((edge-1.38)/.68)*(1-ease((t-3.27)/.5));
+    const wing = Math.sin(t*15);
+    const x = 200-side*(284-182*p-15*lean+hop*.84);
+    const y = 351 + (side<0?9:0) + (1-p)*[39,-101,81][take] - [68,-38,5][take]*Math.sin(p*Math.PI)
+      - hop - 7*lean + (quiet ? 0 : (perched ? 2 : 5)*Math.sin(8*t));
+    const laughing = t>3.51 && t<4.4, close = perched && hop<8;
+    if (!quiet) {
+      face.look = laughing ? "laugh" : t>4.4 && t<4.78 ? "wink" : side>0 ? "left" : "right";
+      actor.style.rotate = (side*(-2.15*lean + (laughing ? 1.4 : 0)))+"deg";
+      if (laughing) actor.style.translate = "0 " + (-10*Math.abs(Math.sin((t-3.51)*10))) + "px";
+    }
+    pose(edge<.33 ? "hello" : edge<.72 ? "reach" : laughing ? "welcome" : "palms");
+    fly(x,y,.88-.16*p+.04*lean,quiet ? 0 : side*((close?-4:13)*Math.sin(t*8)-lean*13),
+      t>4.78 ? -side : side,close ? (laughing || (!quiet && t>2.6 && t<2.85) ? 1 : 0) : wing<0 ? 0 : 1);
+    twinkle(quiet?-1:t-1.95,200-side*119,333,20);
+  }
+  function noseTap(t,quiet) {
+    const side=take===1?-1:1, edge=Math.min(t,6-t);
+    const arrive=ease(t/1.14), lift=ease((t-1.28)/.86);
+    const spin=ease((t-2.62)/1.45), arc=Math.sin(spin*Math.PI);
+    const release=ease((t-5.07)/.93);
+    const boop = take===1 ? Math.sin(Math.PI*ease((t-2.13)/.43)) : 0;
+    // The fish's leading lip meets a nostril. It loops on the cheek side,
+    // well below both eyes, before dropping back into the fins.
+    const radius = [69,80,75][take];
+    const x = 200-side*(278*(1-arrive)+42*lift*(1-spin)+radius*arc+17*boop)+290*release;
+    const y = 437 - 122*lift*(1-spin) - 46*Math.sin(arrive*Math.PI) -
+      [18,7,28][take]*Math.sin(2*Math.PI*spin) + 21*boop-102*release;
+    const tap = t>2.02 && t<2.75;
+    const scale = 1.16-.53*lift*(1-spin)+.14*arc+.24*spin*(1-release);
+    const held = t>4.04 && t<5.07;
+    const angle = -side*(10*lift + 12*Math.sin(t*4)*(1-lift) + (take===2 ? 720 : 360)*spin);
+    if (!quiet) {
+      face.look = held ? "laugh" : tap ? (take===1?"wink":"wow") : side*(x-200)<-30 ? (side>0?"left":"right") : "";
+      actor.style.translate = "0 " + (12*Math.sin(Math.PI*ease((t-2.04)/.34)) - 8*arc) + "px";
+    }
+    pose(held ? (t<4.23 ? "catch" : "hug") : edge<.33 ? "hello" : edge<.76 ? "reach" : "welcome");
+    guest.style.display = held ? "none" : "";
+    // Turn through the thin edge of a flip before settling in the fins.
+    const turn = side < 0 ? 1 - 2*ease((spin-.52)/.24) : 1;
+    fly(x,y,scale,release>0?-17*release:angle,side*turn,tap || arc>.89 ? 1 : 0);
+    if (held) twinkle((t-4.04)*2.4,200,428,81);
+    else twinkle(quiet?-1:t-2.08,200-side*43,333,36);
+  }
+  function draw(t,quiet) {
+    if (t>=(quiet?2.25:fish?5.9:6)) return true;
+    if (fish) embrace(quiet?2.67:t,quiet);
+    else if (bird) whisper(quiet?2.18:t,quiet);
+    else noseTap(quiet?2.13:t,quiet);
+    return false;
+  }
+  return {start,draw,clear};
+}
+
+// Two live portraits share one reef. Trace each outline in its native 1024x1536
+// coordinates so hands, lips and eyelids can change independently on either side.
+function makeDuo({id, svg}) {
+  const guest = id === "mari" ? "parang" : "mari";
+  let view, pair, bubbles, heart, scene, take, turn, cut, hold, pending = 0, failed = false;
+  const sets = [["mari","reef"],["parang","whale"],["mari","jelly"]];
+  let back, front;
+  const scenery = [];
+  function photo(parent, src, box, required) {
+    const [x,y,width,height] = box;
+    const img = svgPart(parent,"image",{ x,y,width,height });
+    if (required) pending++;
+    img.onload = () => { if (required) pending--; };
+    img.onerror = () => { if (required) failed = true; img.remove(); };
+    img.setAttribute("href",src);
+    return img;
+  }
+  function puppet(parent, who) {
+    const mari = who === "mari";
+    const body = svgPart(parent,"g",{class:"duo-" + who});
+    const clip = svgPart(body,"clipPath",{id:"duo-cut-" + who});
+    // The shark's fins move beyond the body silhouette, which changes with the pose.
+    const outline = svgPart(clip,"path");
+    const crown = "M159 756Q173 534 293 411Q278 397 317 392Q336 333 347 364L418 315Q473 143 577 69Q612 48 608 83Q590 231 652 346Q825 448 854 757";
+    const belly = "Q833 1450 805 1536H228Q192 1326 185 1060";
+    const forward = crown+"L855 920Q969 1104 835 1215L817 1224"+belly;
+    const cuts = {
+      lift: forward+"L186 1090Q114 1056 165 940Z",
+      high: forward+"L186 1121Q102 1070 166 942Z",
+      home: crown+"L857 886Q989 1045 937 1174Q918 1212 842 1110"+belly+"L182 1007Q47 908 49 789Q55 701 159 772Z",
+      hello: crown+"L855 919Q958 1080 825 1219Q803 1233 797 1174L833 1222"+belly+"L181 1056Q18 1032 13 974Q5 905 161 928Z",
+      reach: crown+"L852 947Q958 1042 966 1170Q989 1245 839 1146"+belly+"L188 1142Q36 1249 63 1165Q81 1057 163 973Z",
+      welcome: crown+"L852 950Q985 1140 839 1178"+belly+"L191 1176Q81 1111 165 969Z"
+    };
+    if (mari) outline.setAttribute("d","M220 526Q198 462 249 404Q257 294 347 210C401 124 500 113 561 149Q632 145 673 220Q746 266 741 374L759 458Q790 495 763 605Q767 632 731 744L784 825Q807 716 936 658Q922 711 929 769Q954 870 844 954Q788 1003 782 1098L713 1421L710 1536H354L347 1448L398 1225C256 1300 200 1320 266 1393Q79 1342 181 1232Q201 1167 146 1109Q101 1073 120 969L107 940Q45 991 102 1033Q8 995 120 871Q36 755 199 658Z");
+    const paint = svgPart(body,"g",{"clip-path":"url(#duo-cut-"+who+")"});
+    const layers = {};
+    function load(key,box,required=false) {
+      const node = photo(paint,picture(who,key),box,required);
+      if (key !== "portrait") node.style.display = "none";
+      layers[key] = node;
+    }
+    const boxes = layersFor(who);
+    load("portrait",boxes.portrait,true);
+    for (const key of ["hello","reach","welcome"]) load(key,[0,704,1024,768]);
+    const windowId = "duo-hands-" + who;
+    svgPart(svgPart(body,"clipPath",{id:windowId}),"rect",{x:0,y:704,width:1024,height:768});
+    const hands = svgPart(paint,"g",{"clip-path":"url(#"+windowId+")"});
+    for (const [i,key] of ["lift","high"].entries()) {
+      layers[key] = photo(hands,picture(who,"hands"),[-1024*i,704,2048,1536]);
+      layers[key].style.display = "none";
+    }
+    for (const key of ["eyes-right","eyes-wink","eyes-half","eyes-closed","mouth-small","mouth-mid","mouth-open"]) {
+      load(key,boxes[key],key==="mouth-mid" || key==="eyes-closed");
+    }
+    const old = {};
+    function change(layer,key) {
+      if (old[layer] === key) return;
+      if (old[layer]) layers[old[layer]].style.display = "none";
+      if (key) layers[key].style.display = "";
+      old[layer] = key;
+      if (!mari && layer === "arms") outline.setAttribute("d",cuts[key || "home"]);
+    }
+    return (x,y,size,angle,flip,arms,eyes,mouth) => {
+      body.setAttribute("transform","translate("+x+" "+y+") rotate("+angle+") scale("+(flip?-size:size)+" "+size+") translate(-512 "+(mari?-531:-555)+")");
+      change("arms",arms); change("eyes",eyes); change("mouth",mouth);
+    };
+  }
+  function build() {
+    view = svgPart(svg,"g",{class:"duo-view",visibility:"hidden"});
+    back = svgPart(view,"g");
+    const cast = svgPart(view,"g");
+    pair = {mari:puppet(cast,"mari"), parang:puppet(cast,"parang")};
+    // A near bank of coral hides the bottom edge of the two cropped portraits.
+    const fade = svgPart(view,"linearGradient",{id:"duo-haze",x1:0,x2:0,y1:0,y2:1});
+    for (const [offset,color] of [[.601,"black"],[.672,"white"]]) svgPart(fade,"stop",{offset,"stop-color":color});
+    const mask = svgPart(view,"mask",{id:"duo-coral"});
+    svgPart(mask,"rect",{x:0,y:56,width:400,height:600,fill:"url(#duo-haze)"});
+    front = svgPart(view,"g",{mask:"url(#duo-coral)"});
+    bubbles = Array.from({length:9},(_,i)=>{
+      const orb = svgPart(view,"g");
+      svgPart(orb,"circle",{r:3+i%4,fill:"#e1fcff","fill-opacity":.2,stroke:"#b4faff","stroke-width":1});
+      svgPart(orb,"circle",{cx:-1.5,cy:-2,r:1,fill:"white"});
+      return orb;
+    });
+    heart = svgPart(view,"g");
+    svgPart(heart,"path",{d:"M0 13C-30-7 -11-20 0-9C11-20 30-7 0 13Z",fill:"#fc6596",stroke:"#fff","stroke-width":1.7});
+    svgPart(heart,"ellipse",{cx:-9,cy:-7,rx:3,ry:1.8,fill:"#fff"});
+  }
+  function start(cue) {
+    if (!view) build();
+    scene = svg.dataset.duo = cue.name;
+    take = cue.take;
+    if (!scenery[take]) {
+      const src = picture(...sets[take]), box = [0,56,400,600];
+      scenery[take] = [photo(back,src,box,true),photo(front,src,box)];
+    }
+    svg.dataset.duoTake = take;
+    scenery.forEach((layers,i) => layers.forEach(layer => {
+      layer.style.display = i===take ? "" : "none";
+    }));
+    turn = cut = hold = 0;
+  }
+  function clear() {
+    if (view) view.setAttribute("visibility","hidden");
+    delete svg.dataset.duo; delete svg.dataset.duoTake; delete svg.dataset.duoTurn;
+  }
+  function draw(t,quiet,speaking,open) {
+    if (failed || (pending && t > 3)) return true;
+    if (pending) { hold=t; return false; }
+    t -= hold;
+    const talk = scene === "duoTalk", wave = scene === "duoWave";
+    const end = quiet ? 4.5 : talk ? 6.9 : wave ? 6.2 : 5.6;
+    if (t >= end) return true;
+    view.setAttribute("visibility","visible");
+    view.setAttribute("opacity",quiet ? 1 : ease(Math.min(t,end-t)/.18));
+    const camera = quiet ? 1 : ease((Math.min(t,end-t)-.12)/.8);
+    const beat = (at,d) => ease((t-at)/d) - ease((t-at-d)/d);
+    const startle = !wave && !talk;
+    const entry = quiet ? 1 : ease((Math.min(t,end-t)-.36)/.92);
+    const hide = !quiet && startle && !take ? beat(1.56,.58) : 0;
+    const close = quiet ? +wave : wave ? ease((t-[2.16,2.91,1.14][take])/.64)*ease((end-t-1.1)/.64) : 0;
+    // Give each friend a whole phrase. Prefer a break in the speech envelope.
+    const marks = [[1.7,3.24,4.82],[1.08,2.5,4.6],[1.42,2.42,3.48,4.44,5.44]][take];
+    while (talk && t >= marks[turn] && (!speaking || open < .12 || t > marks[turn]+.22)) {
+      cut = t; turn++;
+    }
+    const speaker = talk && turn%2 && t < end-.85 ? guest : id;
+    svg.dataset.duoTurn = speaker;
+    for (const who of [id,guest]) {
+      const host = who === id, side = host ? -1 : 1, mari = who === "mari";
+      const listening = talk && speaker !== who;
+      const sway = t*2.6 + take + side;
+      const pulse = quiet ? 0 : Math.sin(sway);
+      const nod = !quiet && listening ? beat(cut+.13,.16) + .75*beat(cut+.54,.15) : 0;
+      const lead = wave && !quiet ? t-.98-(take===1 && !host ? .68 : 0) : -1;
+      const rhythm = [0.26,0.33,0.21][take];
+      const swing = lead>0 && (take!==2 || lead>1.2) && lead<4.1 ? Math.floor(lead/rhythm)%4 : -1;
+      let arm = "home";
+      if (swing>=0) arm = [
+        ["lift","high","lift","hello"], ["hello","lift","high","lift"], ["high","lift","welcome","lift"]
+      ][take][swing];
+      else if (talk) arm = listening ? "welcome" : ["lift","hello","high"][(turn+take)%3];
+      else if (startle) arm = host ? "welcome" : t>2.6 ? "high" : "lift";
+      else if (take===2 && !quiet) arm = "welcome";
+      if (camera<.7) arm = "home";
+      const blink = (t+(host ? .42 : 1.12)+take*.32) % (host?2.68:2.21);
+      const wink = wave ? t>3.54 && t<4.05 : startle && !host && t>2.9 && t<3.43;
+      let expression = null;
+      if (blink<.19) expression = blink<.052||blink>.135 ? "eyes-half" : "eyes-closed";
+      else if (wink && (!host || take===1)) expression="eyes-wink";
+      else if (listening || (startle && host && t<2.82)) expression="eyes-right";
+      const width = speaking && speaker===who ? open : 0;
+      const lips = width<.09 ? null : width<.37 ? "mouth-small" : width<.64 ? "mouth-mid" : "mouth-open";
+      const zoom = (mari ? .242 : .199) - (listening ? .008 : 0);
+      let x=200+side*((mari?55:57)+(listening?4:0)-close*6+1.5*pulse);
+      let y=(mari?266:294)+nod*8+5*pulse;
+      let angle=side*(-1.5-close*2.5+2*pulse-nod*3);
+      if (!host) {
+        if (take===0) { x+=201*(1-entry)+65*hide; y+=64*hide; angle-=19*hide; }
+        if (take===1) { y+=331*(1-entry); if(!quiet) y-=16*beat(1.12,.34); }
+        if (take===2) { x+=169*(1-entry); y+=172*(1-entry); angle-=38*(1-entry); }
+      } else {
+        x=200+(x-200)*camera;
+        y=(56+(mari?531:555)*.39)*(1-camera)+camera*y;
+        angle*=camera;
+      }
+      const size = host ? .408+camera*(zoom-.408) : zoom;
+      pair[who](x,y,size,angle,!host,arm==="home" ? null : arm,expression,lips);
+    }
+    for (let i=0;i<bubbles.length;i++) {
+      const life = ((quiet ? .4 : t*.49)+i*.28)%1;
+      const x=200+(i%2?-1:1)*(118+12*Math.sin(i+life*6));
+      bubbles[i].setAttribute("transform","translate("+x+" "+(442-287*life)+")");
+      bubbles[i].setAttribute("opacity",camera*.72*Math.sin(life*Math.PI));
+    }
+    heart.setAttribute("opacity",close);
+    heart.setAttribute("transform","translate(200 "+(172+(quiet?0:6*Math.sin(3*t)))+") scale("+close+")");
+    return false;
+  }
+  return {start, draw, clear};
+}
+
+// Each lid moves separately from its box. Both stay on the same mittens while
+// the child thinks. Touch and voice write to the same offer, never a timer.
+function makeGifts({ id, face, stage, actor, show }) {
+  let layer, offer, boxes, toy, stars, sheet, openAt;
+  function clear() {
+    if (!layer) return;
+    layer.remove();
+    boxes.forEach(box => box.button.remove());
+    layer = offer = boxes = toy = stars = sheet = null;
+  }
+  function makeBox(color, i) {
+    const red = color === "red", side = i ? 1 : -1;
+    const root = svgPart(layer, "g", { "data-color": color });
+    const ink = red ? "#b41633" : "#074baf";
+    svgPart(root, "ellipse", { cy: -2, rx: 103, ry: 15, fill: "#3b0209", opacity: .38 });
+    const body = svgPart(root, "g");
+    const lid = svgPart(root, "g", { class: "parcel-lid" });
+    // Keep both choices playable on a slow connection, even if the sheet fails.
+    const placeholder = svgPart(body, "g");
+    svgPart(placeholder, "rect", { x: -112, y: -143, width: 224, height: 143, rx: 15, fill: ink });
+    svgPart(placeholder, "rect", { x: -20, y: -143, width: 40, height: 143, fill: "#ffd452" });
+    const cap = svgPart(lid, "g");
+    svgPart(cap, "rect", { x: -121, y: -171, width: 242, height: 51, rx: 14, fill: red ? "#ff414a" : "#3a97ff" });
+    svgPart(cap, "path", { d: "M0 -170C-134 -170 -74 -269 0 -170C74 -269 134 -170 0 -170V-120", stroke: "#ffd452", "stroke-width": 25, fill: "none" });
+    for (const [row, parent] of [body, lid].entries()) {
+      const view = svgPart(parent, "g", { "clip-path": "url(#parcel-tile)" });
+      const tile = svgPart(view, "image", { x: red ? -160 : -480, y: -300-320*row, width: 640, height: 640 });
+      const backup = row ? cap : placeholder;
+      tile.onload = () => backup.remove();
+      tile.onerror = () => tile.remove();
+      tile.setAttribute("href", picture(id, "parcels"));
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "gift-pick";
+    button.dataset.color = color;
+    button.setAttribute("aria-label", (red ? "빨간" : "파란") + " 선물 열기");
+    // The stage pulls back to 81% of a 2:3 picture. The palms sit roughly
+    // a quarter of its width either side of the centre, even on a wide tablet.
+    button.style.cssText = `top:38%;left:calc(50% + ${side*13.4}dvh);margin-left:-7.5dvh;right:auto;
+      width:15dvh;height:24%;aspect-ratio:auto;box-shadow:none;border:0;background:none;
+      border-radius:20%;display:flex;align-items:end;justify-content:center`;
+    const label = document.createElement("span");
+    label.style.cssText = `border-radius:2em;background:${ink};padding:.25em .83em;color:white;
+      border:2px solid white;box-shadow:0 3px 6px #350b1444;font:clamp(14px,2.1dvh,21px)/1.08 var(--font-display)`;
+    label.textContent = red ? "빨강" : "파랑";
+    button.append(label);
+    const cue = offer;
+    button.onclick = () => {
+      if (offer === cue && !cue.selected) cue.selected = color;
+    };
+    stage.append(button);
+    return { root, body, lid, button, side, color };
+  }
+  function start(cue) {
+    clear();
+    offer = cue;
+    openAt = null;
+    layer = svgPart(actor, "g", { class: "gift-choice" });
+    const crop = svgPart(layer, "clipPath", { id: "parcel-tile" });
+    svgPart(crop, "rect", { x: -160, y: -300, width: 320, height: 320 });
+    const light = svgPart(layer, "radialGradient", { id: "parcel-glow" });
+    svgPart(light, "stop", { offset: 0, "stop-color": "#fffec0" });
+    svgPart(light, "stop", { offset: 1, "stop-color": "#ffd155", "stop-opacity": 0 });
+    boxes = cue.colors.map(makeBox);
+  }
+  function reveal(box) {
+    const name = ["teddy", "man", "deer"][offer.take];
+    layer.dataset.selected = box.color;
+    layer.dataset.surprise = name;
+    boxes.forEach(b => b.button.remove());
+    const burst = svgPart(box.root, "g");
+    box.root.insertBefore(burst, box.body);
+    svgPart(burst, "circle", { cy: -181, r: 231, fill: "url(#parcel-glow)" });
+    const crop = svgPart(burst, "clipPath", { id: "stocking-toy" });
+    svgPart(crop, "rect", { x: -234, y: -156, width: 468, height: 312 });
+    toy = svgPart(burst, "g", { "clip-path": "url(#stocking-toy)" });
+    sheet = svgPart(toy, "image", { width: 936, height: 624 });
+    sheet.onerror = event => {
+      if (event.target !== sheet) return;
+      sheet.remove();
+      svgPart(toy, "path", { d: "M0 -134L43 -48L145 -33L71 34L88 134L0 87L-88 134L-71 34L-145 -33L-43 -48Z",
+        fill: "#ffcc46", stroke: "#fffbee", "stroke-width": 13, "stroke-linejoin": "round" });
+    };
+    sheet.setAttribute("href", picture(id, name));
+    const shapes = ["M0 25C-50 -6 -17 -36 0 -14C17 -36 50 -6 0 25", "M0 -24V24M-21 -12L21 12M-21 12L21 -12",
+      "M0 -33Q3 -4 24 0Q3 4 0 33Q-3 4 -24 0Q-3 -4 0 -33"];
+    stars = Array.from({ length: 9 }, () => svgPart(box.root, "path", {
+      fill: ["#ff6082", "none", "#ffd34c"][offer.take], d: shapes[offer.take],
+      stroke: "#fff9db", "stroke-width": offer.take === 1 ? 8 : 3, "stroke-linecap": "round"
+    }));
+  }
+  function surprise(a, side, quiet) {
+    // Pop twice, bounce like a snowball, or prance from side to side.
+    const take = offer.take, t = quiet ? 1.32 : a;
+    const lift = ease((t-.26)/.67)*ease((3.82-t)/.59);
+    const beat = (t-.88)*[4.4, 5.1, 6.7][take];
+    const jump = Math.max(0, Math.sin(beat));
+    const x = side*[16*Math.sin(beat), 4*Math.cos(beat), 42*Math.sin(beat)][take];
+    const y = [-256+55*Math.sin(beat), -236-72*jump, -238-45*Math.abs(Math.cos(beat))][take];
+    const angle = side*[9*Math.sin(beat), -17*Math.cos(beat), 12*Math.sin(beat)][take];
+    const frame = t < .97 ? 0 : t < 1.45 ? 1 : t > 2.72 ? 3 : Math.sin(beat*2.22) > 0 ? 2 : 1;
+    sheet.setAttribute("x", -234-468*(frame%2));
+    sheet.setAttribute("y", -156-312*Math.floor(frame/2));
+    toy.setAttribute("transform", `translate(${x*lift} ${-127+(y+127)*lift}) rotate(${angle}) scale(${lift*.95})`);
+    toy.parentNode.setAttribute("opacity", ease(t/.42)*ease((3.87-t)/.38));
+    stars.forEach((star,i) => {
+      const p = (i*.59 + t*.8)%1, dx = (i%2 ? -1 : 1)*(100+70*p);
+      star.setAttribute("transform", `translate(${dx} ${-121-237*p}) rotate(${(p-.5)*65}) scale(${.72*lift*Math.sin(Math.PI*p)})`);
+    });
+  }
+  function draw(t, quiet) {
+    if (!layer) return true;
+    if (openAt === null && offer.colors.includes(offer.selected) && (quiet || t >= .59)) {
+      openAt = t;
+      reveal(boxes.find(box => box.color === offer.selected));
+    }
+    const opened = openAt !== null, age = opened ? t-openAt : 0;
+    const remaining = (quiet ? 2.8 : 4.4)-age;
+    if (remaining <= 0) return true;
+    show(!quiet && (t < .15 || remaining < .17) ? "welcome" : "reach");
+    boxes.forEach(({ color, side, root, lid, button }, i) => {
+      const chosen = opened && color === layer.dataset.selected;
+      const scale = quiet ? 1 : ease((t-.16-.12*i)/.36)*ease((remaining-.16)/.38);
+      const sway = quiet || opened ? 0 : 3*Math.sin(3*t+2*i);
+      root.setAttribute("transform", `translate(${512+side*241} 1036) rotate(${sway}) scale(${scale})`);
+      if (!opened) {
+        if (t < .75 || button.style.opacity !== "1") button.style.opacity = scale;
+        if (!quiet && Math.sin(2*t+2*i)>.8) face.look = i ? "right" : "left";
+      } else if (chosen) {
+        const p = quiet ? 1 : ease((age-.08)/.52)*ease((3.96-age)/.48);
+        lid.setAttribute("opacity", 1-ease((p-.58)/.42));
+        lid.setAttribute("transform", `translate(${side*p*96} ${-241*p}) rotate(${side*p*44} 0 -152)`);
+        surprise(age, side, quiet);
+        face.look = age < .68 ? "wow" : age > 2.62 ? "laugh" : i ? "right" : "left";
+      }
+    });
+    return false;
+  }
+  return { start, draw, clear };
+}
+
 function addVisits(id, face, actor, base) {
   const svg = face.svg;
   const stage = svg.parentElement;
@@ -2849,7 +3651,52 @@ function addVisits(id, face, actor, base) {
     else if (reduced.matches) finish(now);
     else reefEnd = Math.min(reefEnd, (now - start) / 1000 + .8);
   });
+  const context = { id, face, svg, stage, actor, show, drawings };
+  const expressions = makeExpressions(context);
+  const scenes = new Map();
+  let special, activeCue, autoBeat, lastMoment = "";
+  function stopBeat() {
+    if (autoBeat) expressions.clear();
+    autoBeat = null;
+  }
+  function moodBeat(now, mood, quiet, speaking, ending = false) {
+    const state = stage.parentElement.dataset.state;
+    const moment = ending ? "farewell" : mood === "sad" ? "sadFace" : mood === "sleepy" ? "sleepFace"
+      : state === "listening" && mood === "listening" ? "attend"
+      : mood === "thinking" || now < face.thinkUntil ? "ponder" : "";
+    if (lastMoment !== moment) {
+      lastMoment = moment;
+      if (moment) {
+        stopBeat();
+        autoBeat = { name: moment, take: nextPerformance(id, "auto-" + moment), start: now };
+        show(null);
+        expressions.start(autoBeat);
+      } else if (autoBeat?.name !== "ponder") stopBeat();
+    }
+    if (!autoBeat) return false;
+    if (expressions.draw((now-autoBeat.start)/1000, quiet, speaking)) {
+      stopBeat();
+      show(null);
+      return false;
+    }
+    return true;
+  }
+  function newScene(name) {
+    if (EXPRESSIVE.includes(name)) return expressions;
+    const make = DUETS.includes(name) ? makeDuo : name === "giftChoice" ? makeGifts : makePals;
+    if (!scenes.has(make)) scenes.set(make, make(context));
+    return scenes.get(make);
+  }
   function clearGroup() {
+    stopBeat();
+    if (special) {
+      special.clear();
+      special = null;
+      invite.hidden = false;
+      delete svg.dataset.take;
+      if (face.giftOffer === activeCue) face.giftOffer = null;
+      activeCue = null;
+    }
     if (scene === "flock") { flock(-1); delete svg.dataset.flock; }
     if (scene === "playmates") playmates.clear();
   }
@@ -2868,6 +3715,20 @@ function addVisits(id, face, actor, base) {
     svg.dataset.visit = name;
     svg.toggleAttribute("data-gesture", !!GESTURES[name] || name === "playmates");
     hearts.classList.remove("burst");
+    if (SPECIAL.includes(name)) {
+      // Release any half-finished speaking gesture before giving the new
+      // scene control of the same hands and shoulder.
+      speakAlong(now, "", 0, true);
+      activeCue = cue;
+      special = newScene(name);
+      svg.dataset.take = cue.take;
+      svg.toggleAttribute("data-gesture", !DUETS.includes(name) && !EXPRESSIVE.includes(name));
+      invite.hidden = true;
+      guest.setAttribute("visibility", "hidden");
+      show(null);
+      special.start(cue);
+      return;
+    }
     if (name === "playmates" || name === "flock" || GESTURES[name]) {
       guest.setAttribute("visibility", "hidden");
       show(null);
@@ -2985,7 +3846,9 @@ function addVisits(id, face, actor, base) {
     face.look = null;
     react(now, face.stopPlay ? "stop" : mood, face.reaction);
     face.reaction = null;
-    if (face.stopPlay || stage.parentElement.dataset.state === "ending") {
+    const ending = stage.parentElement.dataset.state === "ending";
+    if (face.stopPlay || ending) {
+      if (face.stopPlay) { stopBeat(); face.thinkUntil = 0; }
       paused = true;
       face.stopPlay = false;
       face.expression = null;
@@ -2993,17 +3856,23 @@ function addVisits(id, face, actor, base) {
       if (scene) { queued = false; finish(now); }
       show(null);
       speakAlong(now, mood, 0, true);
+      if (ending) moodBeat(now, mood, quiet, speaking, true);
       return false;
     }
     // A request may arrive while the optional illustrations are downloading.
     const cue = face.cue;
-    if (cue?.name === "playmates" && (playmates.prepare.missing ||
-        (!playmates.prepare.ready && now - cue.time > 3500))) cue.name = "hello";
+    if ((cue?.name === "playmates" || cue?.name === "colorHug") && (playmates.prepare.missing ||
+        (!playmates.prepare.ready && now - cue.time > 3500))) cue.name = cue.name === "colorHug" ? "hug" : "hello";
     const trip = cue?.tour && tours.find(cue.tour);
     const ready = cue && (cue.tour ? trip : cue.name === "flock" ? flock.ready
+      : cue.name === "colorHug" ? !pending && playmates.prepare()
       : cue.name === "playmates" ? playmates.prepare()
+      : DUETS.includes(cue.name) || EXPRESSIVE.includes(cue.name) || cue.name === "giftChoice" ? true
       : GESTURES[cue.name] ? prepare(cue.name) : !pending);
-    if (cue && now - cue.time > 5000) face.cue = null;
+    if (cue && now - cue.time > 5000) {
+      if (face.giftOffer === cue) face.giftOffer = null;
+      face.cue = null;
+    }
     else if (ready) {
       if (trip && scene === "reef" && !quiet && now - cue.time < 240) {
         tours.easeOut((now-cue.time)/240);
@@ -3015,8 +3884,15 @@ function addVisits(id, face, actor, base) {
       show(null);
       begin(cue.name, now, trip, cue);
     }
-    const pose = speakAlong(now, mood, open, quiet);
+    if (autoBeat && (face.cue || svg.dataset.reaction)) stopBeat();
+    const pose = special ? null : speakAlong(now, mood, open, quiet);
     if (pending && !scene) return false;
+    if (special) {
+      lastMoment = "";
+      if (special.draw((now-start)/1000, quiet, speaking, open)) finish(now);
+      return false;
+    }
+    if (!scene && !face.cue && !svg.dataset.reaction && moodBeat(now, mood, quiet, speaking)) return false;
     if (!scene && (!last || !speaking) && !paused && !face.cue && !svg.dataset.reaction && now > next && !quiet && !["thinking","sad","sleepy"].includes(mood)) {
       // Take turns between near-camera play and outings. Don't repeat a tour automatically.
       const choices = ["hello","hug","dart","peek", ...(flock.ready ? ["flock"] : [])].filter(name => name !== last);
@@ -3150,7 +4026,7 @@ class Face {
     // The lips have to meet even for a short ㅁ or ㅂ between vowels.
     const km = 1 - Math.exp(-dt / (mo < this.mo ? 19 : 31));
     this.mo += (mo - this.mo) * km; this.mw += (mw - this.mw) * km; this.ms += (ms - this.ms) * k;
-    if (this.drawPortrait) this.drawPortrait(now, bk * c.sy, ls ? this.mo : 0, this.mw, dt, !!ls);
+    if (this.drawPortrait) this.drawPortrait(now, bk, ls ? this.mo : 0, this.mw, dt, !!ls);
     else this.apply(bk);
   }
   apply(bk) {
