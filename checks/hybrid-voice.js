@@ -49,7 +49,12 @@ function fakeCall() {
     if (this.srcObject) rtc.remote++;
     else if (this.src.startsWith('blob:')) {
       rtc.player = this;
-      this.addEventListener('playing', () => rtc.plays++, { once: true });
+      if (rtc.blockPlay) {
+        rtc.blockPlay = false;
+        rtc.blockedClip = this.src;
+        return Promise.reject(new DOMException('Tap to play', 'NotAllowedError'));
+      }
+      this.addEventListener('playing', () => { rtc.playedClip = this.src; rtc.plays++; }, { once: true });
     }
     return play.call(this);
   };
@@ -280,7 +285,14 @@ function fakeCall() {
 
     for (const id of ['songi', 'parang', 'santa']) {
       await open(id);
+      if (id === 'songi') await page.evaluate(() => { rtc.blockPlay = true; });
       await emit(created(id), complete(id, '안녕!'), done(id, '안녕!'));
+      if (id === 'songi') {
+        await page.tap('#btnResumeAudio');
+        await page.waitForFunction(() => rtc.plays === 1);
+        assert(await page.evaluate(() => rtc.playedClip === rtc.blockedClip));
+        assert(await page.isHidden('#btnResumeAudio'));
+      }
       await state('idle');
       assert(await page.evaluate(() => rtc.plays > 0 && !rtc.device.length), id);
       assert.equal(tts.at(-1).id, picks[id]);

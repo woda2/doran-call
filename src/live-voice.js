@@ -26,6 +26,7 @@ async function playLiveVoice(response, signal, onStart, preview = false) {
       if (streaming) source.onsourceopen = null;
       if (buffer) buffer.onupdateend = buffer.onerror = null;
       reader?.cancel().catch(() => {});
+      if (!preview) releaseSpeaker?.();
       el.onplaying = el.onended = el.onerror = null;
       el.pause();
       el.removeAttribute("src");
@@ -68,7 +69,8 @@ async function playLiveVoice(response, signal, onStart, preview = false) {
     try {
       el.muted = !preview && voice.muted;
       el.src = url;
-      el.play()?.catch(failed);
+      if (preview) el.play()?.catch(failed);
+      else playCallAudio(el, failed);
     } catch { failed(); }
   });
 }

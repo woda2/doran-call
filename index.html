@@ -258,6 +258,8 @@ body:has(.ring[data-ringing="santa"]:not([hidden])){
 #btnVolume{position:relative;width:52px;font:bold .88rem/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:0 6px}
 #btnVolume[aria-expanded="false"]::before{content:"";position:absolute;left:0;height:22px;border-left:1px solid #ffffff60}
 #volumeBar output{min-width:3em}
+#btnResumeAudio{justify-self:center;min-height:44px;margin-inline:auto;background:var(--sun);color:#16324b}
+.bubble-bar:not([hidden]) ~ #btnResumeAudio{display:none}
 @media(max-width:440px){
   .call-kind,.call-top .sub span{display:none}
   .call-top .nm{font-size:1.16rem}
@@ -633,7 +635,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <ul class="friends" id="friendList"></ul>
     <details class="grown">
       <summary>
-        <strong>보호자께 <span class="ver">· 버전 27</span></strong>
+        <strong>보호자께 <span class="ver">· 버전 28</span></strong>
         <span class="status-toggle">통화 상태 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="guardian-note">친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</span>
         <span class="notice" id="noticeLine" role="status" hidden></span>
@@ -703,10 +705,10 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <div class="field" id="androidAudio" hidden>
       <label for="setAudioMode">안드로이드 음량 버튼</label>
       <select id="setAudioMode">
+        <option value="call">기본 통화 방식 (메아리 제거)</option>
         <option value="media">미디어 음량 우선</option>
-        <option value="call">메아리 제거 우선 (기존)</option>
       </select>
-      <small>OpenAI 통화에서 소리가 울리거나 아이 말이 잘 안 들리면 메아리 제거를 선택해 보세요. 기종에 따라 통화 음량이 뜰 수 있어요.</small>
+      <small>옆 버튼으로 친구 음량이 안 바뀌면 미디어 음량 우선을 선택해 보세요. 목소리가 안 들리거나 소리가 울리면 기본 통화 방식으로 돌아가세요.</small>
     </div>
     <div class="field">
       <label for="setTalk">말하는 방법</label>
@@ -820,6 +822,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <div class="bubble-bar" id="volumeBar" hidden>
       <label for="liveVolume">친구 음량</label><input id="liveVolume" type="range" min="0" max="100" step="5"><output id="liveVolumeNum" for="liveVolume"></output>
     </div>
+    <button type="button" class="bubble-bar" id="btnResumeAudio" hidden>▶ 목소리 다시 켜기</button>
     <div class="captions">
       <p class="cap-friend" id="capFriend" aria-live="polite" hidden><span class="said" id="capSaid"></span><span class="rest" id="capRest"></span></p>
       <p class="cap-me" id="capMe" hidden></p>
@@ -895,7 +898,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 /* ================= settings ================= */
 const KEY = "doran.settings.v1";
-const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5, bubble: 40, volume: 100, audioMode: "media" };
+const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5, bubble: 40, volume: 100, preferMedia: false };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "{}");
   if (s && typeof s === "object") {
@@ -906,7 +909,8 @@ try {
     if ([3, 5, 10, 15].includes(s.minutes)) settings.minutes = s.minutes;
     if (typeof s.bubble === "number" && s.bubble >= 0 && s.bubble <= 100) settings.bubble = Math.round(s.bubble);
     if (Number.isInteger(s.volume) && s.volume >= 5 && s.volume <= 100) settings.volume = s.volume;
-    if (s.audioMode === "call") settings.audioMode = "call";
+    // v27 saved audioMode="media" even when the guardian never chose it.
+    settings.preferMedia = s.preferMedia === true;
   }
 } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
@@ -4379,7 +4383,7 @@ const EL = "https://api.elevenlabs.io";
 const EL_MODELS = { rich: "eleven_multilingual_v2", quick: "eleven_flash_v2_5" };
 const ELKEY = "doran.elkey.v1", ELVOICES = "doran.elvoices.v1", ELMODEL = "doran.elmodel.v1";
 const OASPEECH = "doran.oaspeech.v1", ELNAMES = "doran.elnames.v1";
-const cloud = { key: "", speech: "openai", model: "quick", voices: {}, list: [], el: null, unlocked: false, fails: 0, problem: "", clips: new Map() };
+const cloud = { key: "", speech: "openai", model: "quick", voices: {}, list: [], el: null, fails: 0, problem: "", clips: new Map() };
 try { cloud.key = localStorage.getItem(ELKEY) || ""; } catch (e) {}
 try {
   const saved = localStorage.getItem(OASPEECH);
@@ -4474,6 +4478,47 @@ function audioEl() {
   setPlayerLevel(cloud.el);
   return cloud.el;
 }
+
+// Only the current source owns this button. Retry play() from a real tap,
+// without creating a second call or paying for another speech request.
+let releaseSpeaker = null;
+function playCallAudio(el, failed) {
+  releaseSpeaker?.();
+  const btn = $("btnResumeAudio");
+  const hide = () => { btn.hidden = true; };
+  function offer() {
+    if (releaseSpeaker !== release || el.ended) return;
+    closeCallSlider?.();
+    btn.hidden = false;
+  }
+  function paused() {
+    if (el.paused && el.readyState >= 2) offer();
+  }
+  function rejected(error) {
+    if (releaseSpeaker !== release) return;
+    if (failed && error?.name !== "NotAllowedError") failed();
+    else offer();
+  }
+  function play() {
+    hide();
+    try { el.play()?.catch(rejected); } catch (e) { rejected(e); }
+  }
+  function release() {
+    releaseSpeaker = null;
+    el.removeEventListener("pause", paused);
+    el.removeEventListener("playing", hide);
+    btn.onclick = null;
+    hide();
+  }
+  releaseSpeaker = release;
+  el.addEventListener("pause", paused);
+  el.addEventListener("playing", hide);
+  btn.onclick = () => {
+    changeVolume(settings.volume);
+    play();
+  };
+  play();
+}
 function drawVolume() {
   const level = voice.muted ? 0 : settings.volume;
   $("liveVolume").value = String(level);
@@ -4520,8 +4565,9 @@ const SILENCE = (() => {
 })();
 function unlockAudio() {
   const el = audioEl();
-  if (cloud.unlocked || !el.paused) return;
-  try { el.muted = false; el.src = SILENCE; const p = el.play(); if (p && p.then) p.then(() => { cloud.unlocked = true; }).catch(() => {}); } catch (e) {}
+  // A previous call's permission to play can lapse after the app was in the background.
+  if (!el.paused || el.srcObject) return;
+  try { el.muted = false; el.src = SILENCE; el.play()?.catch(() => {}); } catch {}
 }
 // If an AI line fails mid-call the device voice takes over, and on an iPhone that voice too must first be used inside a tap.
 function primeDeviceVoice() {
@@ -4747,7 +4793,7 @@ async function sayCloud(text, face, f) {
   return new Promise((resolve) => {
     const el = audioEl();
     let done = false, started = false, guard = 0, raf = 0;
-    const clean = () => { clearTimeout(guard); cancelAnimationFrame(raf); el.onplaying = el.onended = el.onerror = null; };
+    const clean = () => { releaseSpeaker?.(); clearTimeout(guard); cancelAnimationFrame(raf); el.onplaying = el.onended = el.onerror = null; };
     const finish = () => {
       if (done) return; done = true; clean();
       try { el.pause(); } catch (e) {}
@@ -4771,7 +4817,7 @@ async function sayCloud(text, face, f) {
     };
     el.onplaying = () => {
       if (started) return; started = true;
-      cloud.unlocked = true; cloud.fails = 0;
+      cloud.fails = 0;
       if (cloud.problem) { cloud.problem = ""; renderStatus(); }
       lip.start(); clearTimeout(guard);
       const d = el.duration;
@@ -4781,7 +4827,7 @@ async function sayCloud(text, face, f) {
     el.onended = finish;
     el.onerror = () => { if (started) finish(); else giveUp("소리를 틀지 못했어요"); };
     guard = setTimeout(() => giveUp("소리가 시작되지 않았어요"), 6000);
-    try { el.muted = voice.muted; el.src = url; const p = el.play(); if (p && p.catch) p.catch(() => giveUp("브라우저가 소리를 막았어요")); }
+    try { el.muted = voice.muted; el.src = url; playCallAudio(el, () => giveUp("브라우저가 소리를 막았어요")); }
     catch (e) { giveUp("소리를 틀지 못했어요"); }
   });
 }
@@ -5108,6 +5154,9 @@ function callSubtitle(text, detail = "") {
 }
 function startCall(f) {
   ringStop(); ringFace = null; $("ringPortrait").textContent = "";
+  // Mute and device speech failures belong to just one call.
+  voice.fail = 0;
+  changeVolume(settings.volume);
   call.token++;
   Object.assign(call, { friend: f, turns: [], log: [], startedAt: Date.now(), childTurns: 0, promise: "", wrapped: false, nudges: 0, offlineN: 0, apiFails: 0 });
   ear.silent = 0;
@@ -5270,7 +5319,7 @@ function keyNote(kind, detail) {
     : "확인하지 못했어요." + (detail ? ` (${problemText(detail)})` : " 잠시 뒤에 다시 해 주세요.");
 }
 function openSettings() {
-  $("setAudioMode").value = settings.audioMode;
+  $("setAudioMode").value = settings.preferMedia ? "media" : "call";
   $("setVolume").value = String(settings.volume);
   $("volumeNum").textContent = settings.volume + "%";
   $("setName").value = settings.name; $("setAge").value = String(settings.age);
@@ -5310,7 +5359,7 @@ function init() {
     settings.age = Number($("setAge").value) || 5;
     settings.memo = $("setMemo").value.trim().slice(0, 200);
     settings.minutes = Number($("setMinutes").value) || 5;
-    settings.audioMode = $("setAudioMode").value;
+    settings.preferMedia = $("setAudioMode").value === "media";
     const volume = Number($("setVolume").value);
     if (volume !== settings.volume) changeVolume(volume);
     readBubbleForm();
@@ -5537,11 +5586,11 @@ function oaShut(line, stream) {
 }
 const userText = (text) => ({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
 const androidAudio = navigator.userAgentData?.platform === "Android" || /Android/i.test(navigator.userAgent);
-function micOptions(mode) {
+function micOptions(preferMedia) {
   // Chromium on Android may switch the volume keys to communication audio
   // when it opens a mic with hardware echo cancellation. We already mute the
   // mic during replies. Keep noise filtering and gain for quiet voices.
-  return { audio: { echoCancellation: !androidAudio || mode === "call", noiseSuppression: true, autoGainControl: true } };
+  return { audio: { echoCancellation: !(androidAudio && preferMedia), noiseSuppression: true, autoGainControl: true } };
 }
 
 /* ----- one call ----- */
@@ -5817,7 +5866,8 @@ function rtEvent(ev) {
 }
 function rtSound(stream) {
   const el = audioEl();
-  try { el.srcObject = stream; el.muted = voice.muted; const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  try { el.srcObject = stream; el.muted = voice.muted; playCallAudio(el); }
+  catch { rtFail(call.token, "친구 목소리를 재생하지 못했어요"); return; }
   try {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
@@ -5829,6 +5879,7 @@ function rtSound(stream) {
   } catch (e) { rt.an = null; }
 }
 function rtClose() {
+  releaseSpeaker?.();
   rt.reply?.cancel();
   clearTimeout(rt.waitId); clearTimeout(rt.thinkId); clearTimeout(rt.connectId); clearTimeout(rt.endId); clearInterval(rt.watch);
   const { line, mic, src } = rt;
@@ -5860,7 +5911,7 @@ async function rtBegin(f) {
   unlockAudio(); primeDeviceVoice(); // inside the tap, so sound may start later without another tap
   try { if (audio.ctx && audio.ctx.resume) audio.ctx.resume().catch(() => {}); } catch (e) {}
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia(micOptions(settings.audioMode)); }
+  try { stream = await navigator.mediaDevices.getUserMedia(micOptions(settings.preferMedia)); }
   catch (e) { if (live()) rtFail(tok, "마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); return; }
   if (!live()) { oaShut(null, stream); return; }
   rt.mic = stream; rt.track = stream.getAudioTracks()[0]; rt.track.enabled = false;
@@ -5971,7 +6022,7 @@ async function oaProbe(f) {
   };
   stopOaPreview = stop;
   try {
-    try { stream = await navigator.mediaDevices.getUserMedia(micOptions($("setAudioMode").value)); }
+    try { stream = await navigator.mediaDevices.getUserMedia(micOptions($("setAudioMode").value === "media")); }
     catch (e) { throw new Error("마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); }
     if (stopOaPreview !== stop) { stream.getTracks().forEach(t => t.stop()); return; }
     for (const t of stream.getAudioTracks()) t.enabled = false;
@@ -5989,7 +6040,11 @@ async function oaProbe(f) {
     let open;
     try {
       open = await oaLine(line, key, f, { size, found, voice: $("oaVoice_" + f.id).value }, stream, {
-        track: (s) => { const el = audioEl(); try { el.srcObject = s; el.muted = false; const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} },
+        track: (s) => {
+          const el = audioEl();
+          const blocked = () => fail(new Error("목소리를 재생하지 못했어요. 미디어 음량을 확인하고 다시 눌러 주세요."));
+          try { el.srcObject = s; el.muted = false; el.play()?.catch(blocked); } catch { blocked(); }
+        },
         open: () => { send(userText(`(목소리를 들어 보려고 해. 이 말만 해: "${voiceSample(f)} 만나서 반가워!")`)); send({ type: "response.create" }); },
         lost: () => { if (!done) fail(new Error("연결이 끊겼어요")); },
         event: (ev) => {
@@ -6205,6 +6260,7 @@ async function playLiveVoice(response, signal, onStart, preview = false) {
       if (streaming) source.onsourceopen = null;
       if (buffer) buffer.onupdateend = buffer.onerror = null;
       reader?.cancel().catch(() => {});
+      if (!preview) releaseSpeaker?.();
       el.onplaying = el.onended = el.onerror = null;
       el.pause();
       el.removeAttribute("src");
@@ -6247,7 +6303,8 @@ async function playLiveVoice(response, signal, onStart, preview = false) {
     try {
       el.muted = !preview && voice.muted;
       el.src = url;
-      el.play()?.catch(failed);
+      if (preview) el.play()?.catch(failed);
+      else playCallAudio(el, failed);
     } catch { failed(); }
   });
 }

@@ -117,11 +117,11 @@ function oaShut(line, stream) {
 }
 const userText = (text) => ({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
 const androidAudio = navigator.userAgentData?.platform === "Android" || /Android/i.test(navigator.userAgent);
-function micOptions(mode) {
+function micOptions(preferMedia) {
   // Chromium on Android may switch the volume keys to communication audio
   // when it opens a mic with hardware echo cancellation. We already mute the
   // mic during replies. Keep noise filtering and gain for quiet voices.
-  return { audio: { echoCancellation: !androidAudio || mode === "call", noiseSuppression: true, autoGainControl: true } };
+  return { audio: { echoCancellation: !(androidAudio && preferMedia), noiseSuppression: true, autoGainControl: true } };
 }
 
 /* ----- one call ----- */
@@ -397,7 +397,8 @@ function rtEvent(ev) {
 }
 function rtSound(stream) {
   const el = audioEl();
-  try { el.srcObject = stream; el.muted = voice.muted; const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  try { el.srcObject = stream; el.muted = voice.muted; playCallAudio(el); }
+  catch { rtFail(call.token, "친구 목소리를 재생하지 못했어요"); return; }
   try {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
@@ -409,6 +410,7 @@ function rtSound(stream) {
   } catch (e) { rt.an = null; }
 }
 function rtClose() {
+  releaseSpeaker?.();
   rt.reply?.cancel();
   clearTimeout(rt.waitId); clearTimeout(rt.thinkId); clearTimeout(rt.connectId); clearTimeout(rt.endId); clearInterval(rt.watch);
   const { line, mic, src } = rt;
@@ -440,7 +442,7 @@ async function rtBegin(f) {
   unlockAudio(); primeDeviceVoice(); // inside the tap, so sound may start later without another tap
   try { if (audio.ctx && audio.ctx.resume) audio.ctx.resume().catch(() => {}); } catch (e) {}
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia(micOptions(settings.audioMode)); }
+  try { stream = await navigator.mediaDevices.getUserMedia(micOptions(settings.preferMedia)); }
   catch (e) { if (live()) rtFail(tok, "마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); return; }
   if (!live()) { oaShut(null, stream); return; }
   rt.mic = stream; rt.track = stream.getAudioTracks()[0]; rt.track.enabled = false;
@@ -551,7 +553,7 @@ async function oaProbe(f) {
   };
   stopOaPreview = stop;
   try {
-    try { stream = await navigator.mediaDevices.getUserMedia(micOptions($("setAudioMode").value)); }
+    try { stream = await navigator.mediaDevices.getUserMedia(micOptions($("setAudioMode").value === "media")); }
     catch (e) { throw new Error("마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); }
     if (stopOaPreview !== stop) { stream.getTracks().forEach(t => t.stop()); return; }
     for (const t of stream.getAudioTracks()) t.enabled = false;
@@ -569,7 +571,11 @@ async function oaProbe(f) {
     let open;
     try {
       open = await oaLine(line, key, f, { size, found, voice: $("oaVoice_" + f.id).value }, stream, {
-        track: (s) => { const el = audioEl(); try { el.srcObject = s; el.muted = false; const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} },
+        track: (s) => {
+          const el = audioEl();
+          const blocked = () => fail(new Error("목소리를 재생하지 못했어요. 미디어 음량을 확인하고 다시 눌러 주세요."));
+          try { el.srcObject = s; el.muted = false; el.play()?.catch(blocked); } catch { blocked(); }
+        },
         open: () => { send(userText(`(목소리를 들어 보려고 해. 이 말만 해: "${voiceSample(f)} 만나서 반가워!")`)); send({ type: "response.create" }); },
         lost: () => { if (!done) fail(new Error("연결이 끊겼어요")); },
         event: (ev) => {

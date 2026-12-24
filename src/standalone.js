@@ -63,7 +63,7 @@ const EL = "https://api.elevenlabs.io";
 const EL_MODELS = { rich: "eleven_multilingual_v2", quick: "eleven_flash_v2_5" };
 const ELKEY = "doran.elkey.v1", ELVOICES = "doran.elvoices.v1", ELMODEL = "doran.elmodel.v1";
 const OASPEECH = "doran.oaspeech.v1", ELNAMES = "doran.elnames.v1";
-const cloud = { key: "", speech: "openai", model: "quick", voices: {}, list: [], el: null, unlocked: false, fails: 0, problem: "", clips: new Map() };
+const cloud = { key: "", speech: "openai", model: "quick", voices: {}, list: [], el: null, fails: 0, problem: "", clips: new Map() };
 try { cloud.key = localStorage.getItem(ELKEY) || ""; } catch (e) {}
 try {
   const saved = localStorage.getItem(OASPEECH);
@@ -158,6 +158,47 @@ function audioEl() {
   setPlayerLevel(cloud.el);
   return cloud.el;
 }
+
+// Only the current source owns this button. Retry play() from a real tap,
+// without creating a second call or paying for another speech request.
+let releaseSpeaker = null;
+function playCallAudio(el, failed) {
+  releaseSpeaker?.();
+  const btn = $("btnResumeAudio");
+  const hide = () => { btn.hidden = true; };
+  function offer() {
+    if (releaseSpeaker !== release || el.ended) return;
+    closeCallSlider?.();
+    btn.hidden = false;
+  }
+  function paused() {
+    if (el.paused && el.readyState >= 2) offer();
+  }
+  function rejected(error) {
+    if (releaseSpeaker !== release) return;
+    if (failed && error?.name !== "NotAllowedError") failed();
+    else offer();
+  }
+  function play() {
+    hide();
+    try { el.play()?.catch(rejected); } catch (e) { rejected(e); }
+  }
+  function release() {
+    releaseSpeaker = null;
+    el.removeEventListener("pause", paused);
+    el.removeEventListener("playing", hide);
+    btn.onclick = null;
+    hide();
+  }
+  releaseSpeaker = release;
+  el.addEventListener("pause", paused);
+  el.addEventListener("playing", hide);
+  btn.onclick = () => {
+    changeVolume(settings.volume);
+    play();
+  };
+  play();
+}
 function drawVolume() {
   const level = voice.muted ? 0 : settings.volume;
   $("liveVolume").value = String(level);
@@ -204,8 +245,9 @@ const SILENCE = (() => {
 })();
 function unlockAudio() {
   const el = audioEl();
-  if (cloud.unlocked || !el.paused) return;
-  try { el.muted = false; el.src = SILENCE; const p = el.play(); if (p && p.then) p.then(() => { cloud.unlocked = true; }).catch(() => {}); } catch (e) {}
+  // A previous call's permission to play can lapse after the app was in the background.
+  if (!el.paused || el.srcObject) return;
+  try { el.muted = false; el.src = SILENCE; el.play()?.catch(() => {}); } catch {}
 }
 // If an AI line fails mid-call the device voice takes over, and on an iPhone that voice too must first be used inside a tap.
 function primeDeviceVoice() {
@@ -431,7 +473,7 @@ async function sayCloud(text, face, f) {
   return new Promise((resolve) => {
     const el = audioEl();
     let done = false, started = false, guard = 0, raf = 0;
-    const clean = () => { clearTimeout(guard); cancelAnimationFrame(raf); el.onplaying = el.onended = el.onerror = null; };
+    const clean = () => { releaseSpeaker?.(); clearTimeout(guard); cancelAnimationFrame(raf); el.onplaying = el.onended = el.onerror = null; };
     const finish = () => {
       if (done) return; done = true; clean();
       try { el.pause(); } catch (e) {}
@@ -455,7 +497,7 @@ async function sayCloud(text, face, f) {
     };
     el.onplaying = () => {
       if (started) return; started = true;
-      cloud.unlocked = true; cloud.fails = 0;
+      cloud.fails = 0;
       if (cloud.problem) { cloud.problem = ""; renderStatus(); }
       lip.start(); clearTimeout(guard);
       const d = el.duration;
@@ -465,7 +507,7 @@ async function sayCloud(text, face, f) {
     el.onended = finish;
     el.onerror = () => { if (started) finish(); else giveUp("소리를 틀지 못했어요"); };
     guard = setTimeout(() => giveUp("소리가 시작되지 않았어요"), 6000);
-    try { el.muted = voice.muted; el.src = url; const p = el.play(); if (p && p.catch) p.catch(() => giveUp("브라우저가 소리를 막았어요")); }
+    try { el.muted = voice.muted; el.src = url; playCallAudio(el, () => giveUp("브라우저가 소리를 막았어요")); }
     catch (e) { giveUp("소리를 틀지 못했어요"); }
   });
 }
@@ -792,6 +834,9 @@ function callSubtitle(text, detail = "") {
 }
 function startCall(f) {
   ringStop(); ringFace = null; $("ringPortrait").textContent = "";
+  // Mute and device speech failures belong to just one call.
+  voice.fail = 0;
+  changeVolume(settings.volume);
   call.token++;
   Object.assign(call, { friend: f, turns: [], log: [], startedAt: Date.now(), childTurns: 0, promise: "", wrapped: false, nudges: 0, offlineN: 0, apiFails: 0 });
   ear.silent = 0;
@@ -954,7 +999,7 @@ function keyNote(kind, detail) {
     : "확인하지 못했어요." + (detail ? ` (${problemText(detail)})` : " 잠시 뒤에 다시 해 주세요.");
 }
 function openSettings() {
-  $("setAudioMode").value = settings.audioMode;
+  $("setAudioMode").value = settings.preferMedia ? "media" : "call";
   $("setVolume").value = String(settings.volume);
   $("volumeNum").textContent = settings.volume + "%";
   $("setName").value = settings.name; $("setAge").value = String(settings.age);
@@ -994,7 +1039,7 @@ function init() {
     settings.age = Number($("setAge").value) || 5;
     settings.memo = $("setMemo").value.trim().slice(0, 200);
     settings.minutes = Number($("setMinutes").value) || 5;
-    settings.audioMode = $("setAudioMode").value;
+    settings.preferMedia = $("setAudioMode").value === "media";
     const volume = Number($("setVolume").value);
     if (volume !== settings.volume) changeVolume(volume);
     readBubbleForm();

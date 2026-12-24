@@ -250,6 +250,8 @@ body:has(.ring[data-ringing="santa"]:not([hidden])){
 #btnVolume{position:relative;width:52px;font:bold .88rem/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:0 6px}
 #btnVolume[aria-expanded="false"]::before{content:"";position:absolute;left:0;height:22px;border-left:1px solid #ffffff60}
 #volumeBar output{min-width:3em}
+#btnResumeAudio{justify-self:center;min-height:44px;margin-inline:auto;background:var(--sun);color:#16324b}
+.bubble-bar:not([hidden]) ~ #btnResumeAudio{display:none}
 @media(max-width:440px){
   .call-kind,.call-top .sub span{display:none}
   .call-top .nm{font-size:1.16rem}
@@ -635,6 +637,7 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
     <div class="bubble-bar" id="volumeBar" hidden>
       <label for="liveVolume">친구 음량</label><input id="liveVolume" type="range" min="0" max="100" step="5"><output id="liveVolumeNum" for="liveVolume"></output>
     </div>
+    <button type="button" class="bubble-bar" id="btnResumeAudio" hidden>▶ 목소리 다시 켜기</button>
     <div class="captions">
       <p class="cap-friend" id="capFriend" aria-live="polite" hidden><span class="said" id="capSaid"></span><span class="rest" id="capRest"></span></p>
       <p class="cap-me" id="capMe" hidden></p>
@@ -683,7 +686,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 /* ================= settings ================= */
 const KEY = "doran.settings.v1";
-const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5, bubble: 40, volume: 100, audioMode: "media" };
+const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5, bubble: 40, volume: 100, preferMedia: false };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "{}");
   if (s && typeof s === "object") {
@@ -694,7 +697,8 @@ try {
     if ([3, 5, 10, 15].includes(s.minutes)) settings.minutes = s.minutes;
     if (typeof s.bubble === "number" && s.bubble >= 0 && s.bubble <= 100) settings.bubble = Math.round(s.bubble);
     if (Number.isInteger(s.volume) && s.volume >= 5 && s.volume <= 100) settings.volume = s.volume;
-    if (s.audioMode === "call") settings.audioMode = "call";
+    // v27 saved audioMode="media" even when the guardian never chose it.
+    settings.preferMedia = s.preferMedia === true;
   }
 } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
