@@ -1,6 +1,6 @@
 // Local-only WebRTC and speech. Run with no argument for ElevenLabs, or
 // "node hybrid-voice.js typecast" for Smart Emotion and guardian previews.
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
@@ -21,7 +21,8 @@ const frame = Buffer.from('//sSxAADxNAfGg17IkChhCLBr2hIMMLMOWMgzNX2MIAZ8z4dIzPEG
 
 function fakeCall() {
   const rtc = window.rtc = { sent: [], device: [], plays: 0, remote: 0 };
-  navigator.mediaDevices.getUserMedia = async () => {
+  navigator.mediaDevices.getUserMedia = async ({ audio }) => {
+    rtc.micOptions = audio;
     rtc.ctx = new AudioContext();
     return rtc.ctx.createMediaStreamDestination().stream;
   };
@@ -72,7 +73,13 @@ function fakeCall() {
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND'] });
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    // Exercise Typecast with Android's media default and ElevenLabs with desktop processing.
+    const android = typecast;
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+      userAgent: android ? devices['Pixel 7'].userAgent : undefined,
+    });
+    const expectedMic = { echoCancellation: !android, noiseSuppression: !android, autoGainControl: !android };
     page.setDefaultTimeout(10000);
     const errors = [], tts = [];
     let session, quota = false, previewing = false, previewError = false;
@@ -160,6 +167,7 @@ function fakeCall() {
       await page.tap('[data-friend="' + id + '"]');
       await page.tap('#btnAccept', { force: true });
       await page.waitForFunction(() => rtc.sent.some(e => e.type === 'response.create'));
+      assert.deepEqual(await page.evaluate(() => rtc.micOptions), expectedMic);
       if (hybrid) {
         assert.deepEqual(session.output_modalities, ['text']);
         assert.match(session.instructions, /전화번호.*묻지/);
@@ -223,6 +231,7 @@ function fakeCall() {
       // speaker and microphone before Typecast can play the next call.
       await page.tap('#btnTestOa');
       await page.waitForFunction(() => rtc.sent.some(e => e.type === 'response.create'));
+      assert.deepEqual(await page.evaluate(() => rtc.micOptions), expectedMic);
       assert.equal(await page.evaluate(() => rtc.remote), 1);
     }
     await page.tap('#btnSaveTop');

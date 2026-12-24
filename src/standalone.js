@@ -999,7 +999,7 @@ function keyNote(kind, detail) {
     : "확인하지 못했어요." + (detail ? ` (${problemText(detail)})` : " 잠시 뒤에 다시 해 주세요.");
 }
 function openSettings() {
-  $("setAudioMode").value = settings.preferMedia ? "media" : "call";
+  $("setAudioMode").value = settings.androidVolume;
   $("setVolume").value = String(settings.volume);
   $("volumeNum").textContent = settings.volume + "%";
   $("setName").value = settings.name; $("setAge").value = String(settings.age);
@@ -1039,7 +1039,7 @@ function init() {
     settings.age = Number($("setAge").value) || 5;
     settings.memo = $("setMemo").value.trim().slice(0, 200);
     settings.minutes = Number($("setMinutes").value) || 5;
-    settings.preferMedia = $("setAudioMode").value === "media";
+    settings.androidVolume = $("setAudioMode").value;
     const volume = Number($("setVolume").value);
     if (volume !== settings.volume) changeVolume(volume);
     readBubbleForm();

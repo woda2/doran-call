@@ -1,4 +1,4 @@
-// Mock Android's microphone and the live call. Device volume buttons still need a real phone.
+// Use Chromium's fake microphone and a mock live call. Volume keys still need a real phone.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -11,11 +11,12 @@ function fakeCall() {
   window.AudioContext = undefined; // no ringtone
   delete window.speechSynthesis;
   window.micRequests = 0;
-  navigator.mediaDevices.getUserMedia = async ({ audio }) => {
+  const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async options => {
     window.micRequests++;
-    window.micOptions = audio;
-    const track = { enabled: true, stop() {} };
-    return { getAudioTracks: () => [track], getTracks: () => [track] };
+    const stream = await capture(options);
+    window.micTrack = stream.getAudioTracks()[0];
+    return stream;
   };
   window.RTCPeerConnection = class {
     addTrack() {}
@@ -40,18 +41,21 @@ function fakeCall() {
   };
 }
 
-async function call(page, echoCancellation) {
+async function checkMic(page, processed) {
+  const mic = await page.evaluate(() => micTrack.getSettings());
+  for (const option of ['echoCancellation', 'noiseSuppression', 'autoGainControl'])
+    assert.equal(mic[option], processed, option);
+}
+
+async function call(page, processed) {
   await page.click('[data-friend="mari"]');
   await page.click('#btnAccept', { force: true });
   await page.waitForFunction(() => window.player && !player.paused);
-  const mic = await page.evaluate(() => window.micOptions);
-  assert.equal(mic.echoCancellation, echoCancellation);
-  assert.equal(mic.noiseSuppression, true);
-  assert.equal(mic.autoGainControl, true);
+  await checkMic(page, processed);
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const errors = [];
   try {
     for (const android of [true, false]) {
@@ -73,7 +77,7 @@ async function call(page, echoCancellation) {
         return route.fulfill({ headers: cors, body: req.url().endsWith('/calls') ? 'fake-answer' : '' });
       });
       await page.goto(url);
-      await call(page, true);
+      await call(page, !android);
       if (!android) break;
 
       await page.tap('#btnVolume');
@@ -101,6 +105,7 @@ async function call(page, echoCancellation) {
       assert(await page.evaluate(() => player.muted));
       await page.tap('#btnHang');
       await page.tap('#btnHang');
+      assert.equal(await page.evaluate(() => micTrack.readyState), 'ended');
       await page.tap('#btnAgain');
       await page.evaluate(() => { window.blockRemote = true; });
       await page.tap('#btnAccept', { force: true });
@@ -114,24 +119,39 @@ async function call(page, echoCancellation) {
       assert.deepEqual(await page.evaluate(() => [player.muted, player.volume, window.micRequests]), [false, .35, 2]);
       assert.equal(connections, 2, 'Retry must reuse the current call');
 
-      // v27 automatically saved "media", even if the guardian never picked it.
-      await page.evaluate(() => {
-        const key = 'doran.settings.v1';
-        const { volume } = JSON.parse(localStorage.getItem(key));
-        localStorage.setItem(key, JSON.stringify({ volume, audioMode: 'media' }));
-      });
-      await page.reload();
-      await page.tap('#btnSettings');
-      assert.equal(await page.inputValue('#setVolume'), '35');
-      assert.equal(await page.inputValue('#setAudioMode'), 'call');
-      await page.selectOption('#setAudioMode', 'media');
-      await page.tap('#btnSaveTop');
+      // Upgrading must not leave devices in call mode due to a previous auto-save.
+      for (const legacy of [{ audioMode: 'media' }, { preferMedia: true }, { preferMedia: false }]) {
+        await page.evaluate(old => {
+          const key = 'doran.settings.v1';
+          const { volume } = JSON.parse(localStorage.getItem(key));
+          localStorage.setItem(key, JSON.stringify({ volume, ...old }));
+        }, legacy);
+        await page.reload();
+        await page.tap('#btnSettings');
+        assert.equal(await page.inputValue('#setVolume'), '35');
+        assert.equal(await page.inputValue('#setAudioMode'), 'media');
+      }
       await page.reload();
       await call(page, false);
       assert.equal(await page.evaluate(() => player.volume), .35);
+
+      // Try both choices before saving, then verify persistence on the next call.
+      for (const mode of ['call', 'media']) {
+        await page.reload();
+        await page.tap('#btnSettings');
+        await page.selectOption('#setAudioMode', mode);
+        await page.tap('#btnTestOa');
+        await page.waitForFunction(() => window.player && !player.paused);
+        await checkMic(page, mode === 'call');
+        await page.tap('#btnSaveTop');
+        await page.waitForFunction(() => micTrack.readyState === 'ended');
+        await page.reload();
+        await call(page, mode === 'call');
+        assert.equal(await page.evaluate(() => player.volume), .35);
+      }
       await page.close();
     }
     assert.deepEqual(errors, []);
-    console.log('Call defaults, v27 migration, media opt-in, live volume, temporary mute and playback retry passed');
+    console.log('Android media default, desktop, v27/v28 upgrade, preview, call fallback, live volume, mute and retry passed');
   } finally { await browser.close(); }
 })();

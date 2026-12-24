@@ -117,11 +117,11 @@ function oaShut(line, stream) {
 }
 const userText = (text) => ({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
 const androidAudio = navigator.userAgentData?.platform === "Android" || /Android/i.test(navigator.userAgent);
-function micOptions(preferMedia) {
-  // Chromium on Android may switch the volume keys to communication audio
-  // when it opens a mic with hardware echo cancellation. We already mute the
-  // mic during replies. Keep noise filtering and gain for quiet voices.
-  return { audio: { echoCancellation: !(androidAudio && preferMedia), noiseSuppression: true, autoGainControl: true } };
+function micOptions(mode) {
+  // Android Chromium can enter communication mode for any input processing.
+  // Request raw capture for media volume. We mute the mic during replies.
+  const processed = !androidAudio || mode === "call";
+  return { audio: { echoCancellation: processed, noiseSuppression: processed, autoGainControl: processed } };
 }
 
 /* ----- one call ----- */
@@ -442,7 +442,7 @@ async function rtBegin(f) {
   unlockAudio(); primeDeviceVoice(); // inside the tap, so sound may start later without another tap
   try { if (audio.ctx && audio.ctx.resume) audio.ctx.resume().catch(() => {}); } catch (e) {}
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia(micOptions(settings.preferMedia)); }
+  try { stream = await navigator.mediaDevices.getUserMedia(micOptions(settings.androidVolume)); }
   catch (e) { if (live()) rtFail(tok, "마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); return; }
   if (!live()) { oaShut(null, stream); return; }
   rt.mic = stream; rt.track = stream.getAudioTracks()[0]; rt.track.enabled = false;
@@ -553,7 +553,7 @@ async function oaProbe(f) {
   };
   stopOaPreview = stop;
   try {
-    try { stream = await navigator.mediaDevices.getUserMedia(micOptions($("setAudioMode").value === "media")); }
+    try { stream = await navigator.mediaDevices.getUserMedia(micOptions($("setAudioMode").value)); }
     catch (e) { throw new Error("마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); }
     if (stopOaPreview !== stop) { stream.getTracks().forEach(t => t.stop()); return; }
     for (const t of stream.getAudioTracks()) t.enabled = false;

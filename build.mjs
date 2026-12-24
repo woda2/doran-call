@@ -25,10 +25,10 @@ const keyFields = `
     <div class="field" id="androidAudio" hidden>
       <label for="setAudioMode">안드로이드 음량 버튼</label>
       <select id="setAudioMode">
-        <option value="call">기본 통화 방식 (메아리 제거)</option>
-        <option value="media">미디어 음량 우선</option>
+        <option value="media">미디어 음량 우선 (기본)</option>
+        <option value="call">통화 방식 (잡음과 메아리 제거)</option>
       </select>
-      <small>옆 버튼으로 친구 음량이 안 바뀌면 미디어 음량 우선을 선택해 보세요. 목소리가 안 들리거나 소리가 울리면 기본 통화 방식으로 돌아가세요.</small>
+      <small>폰에 따라 옆 버튼이 통화 음량을 바꿀 수 있어요. 이때는 통화 화면의 스피커 옆 숫자를 누르세요. 소리가 울리거나 친구가 말을 잘 못 들으면 통화 방식으로 바꿔 보세요.</small>
     </div>
     <div class="field">
       <label for="setTalk">말하는 방법</label>

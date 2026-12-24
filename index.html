@@ -635,7 +635,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <ul class="friends" id="friendList"></ul>
     <details class="grown">
       <summary>
-        <strong>보호자께 <span class="ver">· 버전 28</span></strong>
+        <strong>보호자께 <span class="ver">· 버전 29</span></strong>
         <span class="status-toggle">통화 상태 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="guardian-note">친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</span>
         <span class="notice" id="noticeLine" role="status" hidden></span>
@@ -705,10 +705,10 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <div class="field" id="androidAudio" hidden>
       <label for="setAudioMode">안드로이드 음량 버튼</label>
       <select id="setAudioMode">
-        <option value="call">기본 통화 방식 (메아리 제거)</option>
-        <option value="media">미디어 음량 우선</option>
+        <option value="media">미디어 음량 우선 (기본)</option>
+        <option value="call">통화 방식 (잡음과 메아리 제거)</option>
       </select>
-      <small>옆 버튼으로 친구 음량이 안 바뀌면 미디어 음량 우선을 선택해 보세요. 목소리가 안 들리거나 소리가 울리면 기본 통화 방식으로 돌아가세요.</small>
+      <small>폰에 따라 옆 버튼이 통화 음량을 바꿀 수 있어요. 이때는 통화 화면의 스피커 옆 숫자를 누르세요. 소리가 울리거나 친구가 말을 잘 못 들으면 통화 방식으로 바꿔 보세요.</small>
     </div>
     <div class="field">
       <label for="setTalk">말하는 방법</label>
@@ -898,7 +898,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 /* ================= settings ================= */
 const KEY = "doran.settings.v1";
-const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5, bubble: 40, volume: 100, preferMedia: false };
+const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5, bubble: 40, volume: 100, androidVolume: "media" };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "{}");
   if (s && typeof s === "object") {
@@ -909,8 +909,9 @@ try {
     if ([3, 5, 10, 15].includes(s.minutes)) settings.minutes = s.minutes;
     if (typeof s.bubble === "number" && s.bubble >= 0 && s.bubble <= 100) settings.bubble = Math.round(s.bubble);
     if (Number.isInteger(s.volume) && s.volume >= 5 && s.volume <= 100) settings.volume = s.volume;
-    // v27 saved audioMode="media" even when the guardian never chose it.
-    settings.preferMedia = s.preferMedia === true;
+    // v28 automatically saved preferMedia=false even when only the slider changed.
+    // Only a choice made with the new microphone settings should opt into call mode.
+    if (s.androidVolume === "call") settings.androidVolume = "call";
   }
 } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
@@ -5319,7 +5320,7 @@ function keyNote(kind, detail) {
     : "확인하지 못했어요." + (detail ? ` (${problemText(detail)})` : " 잠시 뒤에 다시 해 주세요.");
 }
 function openSettings() {
-  $("setAudioMode").value = settings.preferMedia ? "media" : "call";
+  $("setAudioMode").value = settings.androidVolume;
   $("setVolume").value = String(settings.volume);
   $("volumeNum").textContent = settings.volume + "%";
   $("setName").value = settings.name; $("setAge").value = String(settings.age);
@@ -5359,7 +5360,7 @@ function init() {
     settings.age = Number($("setAge").value) || 5;
     settings.memo = $("setMemo").value.trim().slice(0, 200);
     settings.minutes = Number($("setMinutes").value) || 5;
-    settings.preferMedia = $("setAudioMode").value === "media";
+    settings.androidVolume = $("setAudioMode").value;
     const volume = Number($("setVolume").value);
     if (volume !== settings.volume) changeVolume(volume);
     readBubbleForm();
@@ -5586,11 +5587,11 @@ function oaShut(line, stream) {
 }
 const userText = (text) => ({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
 const androidAudio = navigator.userAgentData?.platform === "Android" || /Android/i.test(navigator.userAgent);
-function micOptions(preferMedia) {
-  // Chromium on Android may switch the volume keys to communication audio
-  // when it opens a mic with hardware echo cancellation. We already mute the
-  // mic during replies. Keep noise filtering and gain for quiet voices.
-  return { audio: { echoCancellation: !(androidAudio && preferMedia), noiseSuppression: true, autoGainControl: true } };
+function micOptions(mode) {
+  // Android Chromium can enter communication mode for any input processing.
+  // Request raw capture for media volume. We mute the mic during replies.
+  const processed = !androidAudio || mode === "call";
+  return { audio: { echoCancellation: processed, noiseSuppression: processed, autoGainControl: processed } };
 }
 
 /* ----- one call ----- */
@@ -5911,7 +5912,7 @@ async function rtBegin(f) {
   unlockAudio(); primeDeviceVoice(); // inside the tap, so sound may start later without another tap
   try { if (audio.ctx && audio.ctx.resume) audio.ctx.resume().catch(() => {}); } catch (e) {}
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia(micOptions(settings.preferMedia)); }
+  try { stream = await navigator.mediaDevices.getUserMedia(micOptions(settings.androidVolume)); }
   catch (e) { if (live()) rtFail(tok, "마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); return; }
   if (!live()) { oaShut(null, stream); return; }
   rt.mic = stream; rt.track = stream.getAudioTracks()[0]; rt.track.enabled = false;
@@ -6022,7 +6023,7 @@ async function oaProbe(f) {
   };
   stopOaPreview = stop;
   try {
-    try { stream = await navigator.mediaDevices.getUserMedia(micOptions($("setAudioMode").value === "media")); }
+    try { stream = await navigator.mediaDevices.getUserMedia(micOptions($("setAudioMode").value)); }
     catch (e) { throw new Error("마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); }
     if (stopOaPreview !== stop) { stream.getTracks().forEach(t => t.stop()); return; }
     for (const t of stream.getAudioTracks()) t.enabled = false;
