@@ -1,7 +1,7 @@
 // Builds index.html, served alongside assets/ by GitHub Pages or any static host.
 // Drawings, face engine and styles come from src/artifact.html (the Claude artifact version);
 // the voice, ears and Claude API parts come from src/standalone.js and src/brain.js,
-// and the live conversation and voice playback from src/realtime.js and src/live-voice.js.
+// and the live conversation and voice playback from src/realtime.js, src/typecast.js and src/live-voice.js.
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
@@ -23,10 +23,10 @@ const keyFields = `
       <small>버튼을 누르고 말하면, 말이 끝났을 때 알아서 친구에게 전해져요.</small>
     </div>
     <div class="field">
-      <label for="setOaKey">OpenAI API 키</label>
+      <div class="keyhead"><label for="setOaKey">OpenAI API 키</label><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">키 발급받기 ↗</a></div>
       <input id="setOaKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-...">
       <small>OpenAI에 마이크 소리와 별명, 나이, 미리 알려 줄 말을 보내요. 실명 등 개인정보는 넣지 마세요. 만 13세 미만의 개인정보를 보내려면 먼저 OpenAI의 데이터 보관 안 함(ZDR) 설정이 필요해요. 키는 platform.openai.com에서 만들고 개인 기기에만 저장하세요. 통화와 연결 확인, 미리 듣기에 요금이 나올 수 있어요.</small>
-      <div class="keyrow"><button class="secondary" id="btnTestOa" type="button">연결 확인</button><span id="oaState" role="status"></span></div>
+      <div class="keyrow"><button class="secondary" id="btnTestOa" type="button">OpenAI 연결 확인</button><span id="oaState" role="status"></span></div>
     </div>
     <div class="field">
       <label for="setOaModel">OpenAI 통화 방식</label>
@@ -36,6 +36,7 @@ const keyFields = `
       <label for="setOaSpeech">통화할 때 친구 목소리</label>
       <select id="setOaSpeech">
         <option value="openai">OpenAI 대화 + OpenAI 목소리</option>
+        <option value="typecast">OpenAI 대화 + 타입캐스트</option>
         <option value="elevenlabs">OpenAI 대화 + ElevenLabs 목소리</option>
       </select>
       <small id="elHint" hidden>두 서비스의 키가 모두 필요해요. 처음에 키만 저장하면 목소리를 자동으로 골라요. 원하는 친구만 OpenAI 목소리로 바꿀 수도 있어요.</small>
@@ -45,6 +46,17 @@ const keyFields = `
         <div class="elrow"><label for="oaVoice_parang">파랑이</label><select id="oaVoice_parang"></select><button class="secondary" id="oaTry_parang" type="button">들어 보기</button></div>
         <div class="elrow"><label for="oaVoice_santa">산타</label><select id="oaVoice_santa"></select><button class="secondary" id="oaTry_santa" type="button">들어 보기</button></div>
       </div>
+    </div>
+    <div class="field" id="tcSettings" hidden>
+      <div class="keyhead"><label for="setTcKey">타입캐스트 API 키</label><a href="https://studio.typecast.ai/developers/api" target="_blank" rel="noopener noreferrer">키 발급받기 ↗</a></div>
+      <input id="setTcKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="타입캐스트 키 붙여넣기">
+      <small>미리 듣기는 이 키만 있으면 돼요. 통화하려면 위에 OpenAI 키도 넣어 주세요. 저장하면 이 브라우저에 키가 남아요.</small>
+      <div class="tc-heading">스마트 이모션 <span>자동 적용</span></div>
+      <small>친구가 하는 말에 맞춰 감정과 억양이 달라져요. 미리 듣기와 통화에 타입캐스트 크레딧이 쓰여요.</small>
+      <div id="tcVoices" class="elvoices"></div>
+      <span id="tcState" role="status"></span>
+      <small>타입캐스트에는 친구가 읽는 문장만 보내요. 별명이나 대화 내용이 들어갈 수 있어요. 실명 등 개인정보는 쓰지 마세요.</small>
+      <small id="tcCredit"></small>
     </div>
     <details class="more" id="moreWays">
     <summary>다른 방법으로 연결하기</summary>
@@ -100,6 +112,14 @@ markup = markup.replace(grown, `<strong>보호자께 <span class="ver">· 버전
 const extraCss = `
 .call[data-mode="voice"] .chips{display:none}
 .keyrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.keyhead,.tc-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.keyhead a{color:var(--ink);font-size:.92rem;text-underline-offset:3px;padding:6px 0}
+.tc-heading{margin-top:8px;font:1.1rem var(--font-display)}
+.tc-heading span{font-size:.88rem;background:var(--ink);color:var(--surface);border-radius:20px;padding:5px 12px}
+#tcSettings .elrow button{min-height:44px}
+#tcSettings .elrow button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+#tcState{font-size:.95rem;min-height:1.5em;text-align:center;color:var(--ink)}
+#tcCredit{border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
 .elvoices{display:flex;flex-direction:column;gap:8px;margin-top:4px}
 .elrow{display:flex;align-items:center;gap:8px}
 .elrow label{flex:none;width:3.6em;font-family:var(--font-display);font-size:1rem}
@@ -134,7 +154,7 @@ const bundled = await build({
   platform: "browser", target: "es2020", minify: true, write: false, legalComments: "none",
 });
 const brainJs = bundled.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
-const standalone = ["standalone", "realtime", "live-voice"].map(file =>
+const standalone = ["standalone", "realtime", "typecast", "live-voice"].map(file =>
   readFileSync(`src/${file}.js`, "utf8")).join("\n") + "init();\n})();\n";
 
 const html = `<!doctype html>

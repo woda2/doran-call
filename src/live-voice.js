@@ -1,9 +1,9 @@
-/* OpenAI listens on the realtime line. Only the friend's spoken text goes to
-   ElevenLabs. Start the connection on the ring screen, without buying audio. */
+/* Preconnect to the chosen provider on the ring screen, without buying audio. */
 function warmVoiceConnection() {
-  if (document.querySelector("link[data-warm-voice]")) return;
+  const host = speechProvider() === tc ? TC : EL;
+  if (document.querySelector(`link[data-warm-voice][href="${host}"]`)) return;
   const link = document.createElement("link");
-  link.rel = "preconnect"; link.href = EL; link.crossOrigin = "anonymous";
+  link.rel = "preconnect"; link.href = host; link.crossOrigin = "anonymous";
   link.dataset.warmVoice = "";
   document.head.append(link);
 }
@@ -11,7 +11,7 @@ function warmVoiceConnection() {
 // Use the audio element unlocked by the phone tap. Android Chrome can play
 // the first MP3 frames while the rest are still arriving. Other browsers
 // play the same response as a blob, without a second speech request.
-async function playLiveVoice(response, signal, onStart) {
+async function playLiveVoice(response, signal, onStart, preview = false) {
   const streaming = response.body?.getReader && window.MediaSource?.isTypeSupported?.("audio/mpeg")
     && /audio\/mpeg/i.test(response.headers.get("content-type") || "");
   const source = streaming ? new MediaSource() : await response.blob();
@@ -66,7 +66,7 @@ async function playLiveVoice(response, signal, onStart) {
     el.onended = () => started ? close() : failed();
     el.onerror = failed;
     try {
-      el.muted = voice.muted;
+      el.muted = !preview && voice.muted;
       el.src = url;
       el.play()?.catch(failed);
     } catch { failed(); }
@@ -76,6 +76,7 @@ async function playLiveVoice(response, signal, onStart) {
 // One owner for the lifetime of a reply, including any speech still playing
 // after response.done. Cancellation also invalidates already resolved promises.
 function liveVoiceReply(friend) {
+  const provider = speechProvider(), voiceId = provider.voices[friend.id];
   let cancelled = false, sealed = false, finished = false;
   let raw = "", sent = "", playback = Promise.resolve(), active = null;
   let device = false, guard = 0;
@@ -105,8 +106,13 @@ function liveVoiceReply(friend) {
   function enqueue(text, whole) {
     const ctl = new AbortController();
     jobs.add(ctl);
-    const audio = !voice.muted && cloudOn(friend)
-      ? elSpeech(cloud.voices[friend.id], text, cloud.key, cloud.model, ctl.signal, true).catch(error => ({ error })) : null;
+    let audio = null;
+    if (!voice.muted && provider.fails < 2) {
+      const request = provider === tc
+        ? tcSpeech(voiceId, text, tc.key, ctl.signal, whole.slice(0, whole.length - text.length).trim())
+        : elSpeech(voiceId, text, cloud.key, cloud.model, ctl.signal, true);
+      audio = request.catch(error => ({ error }));
+    }
     playback = playback.then(async () => {
       if (cancelled) return;
       // A prefetched sentence may wait behind a long line. Only count the
@@ -123,8 +129,8 @@ function liveVoiceReply(friend) {
             started = true;
             clearTimeout(timer);
             drain = setTimeout(() => ctl.abort(), Math.max(12000, text.length * 400 + 4000));
-            cloud.fails = 0;
-            if (cloud.problem) { cloud.problem = ""; renderStatus(); }
+            provider.fails = 0;
+            if (provider.problem) { provider.problem = ""; renderStatus(); }
             const offset = whole.length - text.length;
             active = { el, tl: buildTimeline(text), offset };
             rtSpeaking();
@@ -139,8 +145,8 @@ function liveVoiceReply(friend) {
         }
       } catch (e) {
         if (cancelled) return;
-        cloud.fails++;
-        cloud.problem = ctl.signal.aborted ? "목소리 연결 시간이 길어졌어요" : e.message;
+        provider.fails++;
+        provider.problem = ctl.signal.aborted ? "목소리 연결 시간이 길어졌어요" : e.message;
         ctl.abort();
         renderStatus();
         // Do not repeat words the child already heard.

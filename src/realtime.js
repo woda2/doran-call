@@ -1,6 +1,6 @@
 /* ================= OpenAI realtime conversation =================
    WebRTC carries the child's speech. The friend answers with OpenAI audio
-   or sends text for the selected ElevenLabs voice over the data channel. */
+   or sends text over the data channel for the selected external voice. */
 const OA = "https://api.openai.com";
 const OAKEY = "doran.oakey.v1", OAVOICES = "doran.oavoices.v1", OAMODEL = "doran.oamodel.v1", OAFOUND = "doran.oafound.v1";
 // Newest first; an older name is tried when the service does not know the newer one.
@@ -10,7 +10,7 @@ const OA_VOICES = [["marin", "여자"], ["coral", "여자"], ["shimmer", "여자
 const OA_DEFAULT = { mari: "marin", songi: "coral", parang: "cedar", santa: "ash" };
 const noModels = () => ({ quick: [], smart: [] });
 const oa = { key: "", size: "quick", voices: {}, found: noModels(), problem: "" };
-let oaSeen = { key: "", found: null }, oaProbing = false;
+let oaSeen = { key: "", found: null }, stopOaPreview = null;
 try { oa.key = localStorage.getItem(OAKEY) || ""; } catch (e) {}
 try { if (localStorage.getItem(OAMODEL) === "smart") oa.size = "smart"; } catch (e) {}
 try { const v = JSON.parse(localStorage.getItem(OAVOICES) || "{}"); if (v && typeof v === "object") oa.voices = v; } catch (e) {}
@@ -425,7 +425,7 @@ function rtLost(tok) {
 }
 async function rtBegin(f) {
   const tok = call.token, line = { pc: null, dc: null };
-  Object.assign(rt, rtFresh(), { on: true, line, external: useElSpeech(f) });
+  Object.assign(rt, rtFresh(), { on: true, line, external: useExternalSpeech(f) });
   const live = () => tok === call.token && rt.line === line;
   oa.problem = "";
   setMode("voice");
@@ -524,26 +524,37 @@ function readOaForm() {
 }
 // "연결 확인" and "들어 보기": a real, short call on the same kind of line, in which the friend says hello in the chosen voice.
 async function oaProbe(f) {
+  stopVoicePreview();
   const key = $("setOaKey").value.trim();
   if (!key) { oaNote("키를 먼저 넣어 주세요."); return; }
   if (!rtcOk) { oaNote("이 브라우저에서는 음성 통화를 쓸 수 없어요. 안드로이드는 크롬, 아이폰은 사파리에서 열어 주세요."); return; }
-  if (oaProbing) return;
-  oaProbing = true;
   const buttons = [$("btnTestOa"), ...FRIENDS.map((x) => $("oaTry_" + x.id))];
   for (const b of buttons) b.disabled = true;
   oaNote("연결하는 중이에요. 마이크를 물으면 허용해 주세요.");
   unlockAudio();
   const size = $("setOaModel").value === "smart" ? "smart" : "quick", line = { pc: null, dc: null };
-  let stream = null;
+  // A late preview must not take the shared speaker away from a new call.
+  let stream = null, fail = null;
+  const stop = () => {
+    if (stopOaPreview !== stop) return;
+    stopOaPreview = null;
+    oaShut(line, stream);
+    fail?.(new Error("미리 듣기를 멈췄어요"));
+    for (const b of buttons) b.disabled = false;
+    oaNote("");
+  };
+  stopOaPreview = stop;
   try {
     try { stream = await navigator.mediaDevices.getUserMedia(MIC); }
     catch (e) { throw new Error("마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); }
+    if (stopOaPreview !== stop) { stream.getTracks().forEach(t => t.stop()); return; }
     for (const t of stream.getAudioTracks()) t.enabled = false;
     if (oaSeen.key !== key || !oaSeen.found) {
       try { oaSeen = { key, found: await oaModels(key) }; } catch (e) { if (e.status === 401) throw e; }
     }
+    if (stopOaPreview !== stop) return;
     const found = oaSeen.key === key ? oaSeen.found : null;
-    let fail = null, finish = null;
+    let finish = null;
     const heard = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
     heard.catch(() => {});
     let done = false, endId = 0;
@@ -564,13 +575,18 @@ async function oaProbe(f) {
           else if (ev.type === "error") fail(new Error(String((ev.error && (ev.error.message || ev.error.code)) || "알 수 없는 오류").slice(0, 180)));
         },
       });
+      if (stopOaPreview !== stop) return;
       oaNote(`${f.name}가 인사하고 있어요.`);
       await heard;
     } finally { clearTimeout(guard); clearTimeout(endId); }
+    if (stopOaPreview !== stop) return;
     readOaForm(); renderStatus(); // it works, so keep it: the guardian need not find the save button for the key to count
     oaNote(`연결됐어요. 키를 저장했어요. ${f.name}의 인사가 안 들렸다면 음량을 확인해 주세요. (${open.model})`);
-  } catch (e) { oaNote(String((e && e.message) || e) + "."); }
+  } catch (e) {
+    if (stopOaPreview !== stop) return;
+    oaNote(String((e && e.message) || e) + ".");
+  }
   oaShut(line, stream);
-  oaProbing = false;
+  stopOaPreview = null;
   for (const b of buttons) b.disabled = false;
 }

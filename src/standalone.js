@@ -64,7 +64,10 @@ const ELKEY = "doran.elkey.v1", ELVOICES = "doran.elvoices.v1", ELMODEL = "doran
 const OASPEECH = "doran.oaspeech.v1", ELNAMES = "doran.elnames.v1";
 const cloud = { key: "", speech: "openai", model: "quick", voices: {}, list: [], el: null, unlocked: false, fails: 0, problem: "", clips: new Map() };
 try { cloud.key = localStorage.getItem(ELKEY) || ""; } catch (e) {}
-try { if (localStorage.getItem(OASPEECH) === "elevenlabs") cloud.speech = "elevenlabs"; } catch (e) {}
+try {
+  const saved = localStorage.getItem(OASPEECH);
+  if (saved === "elevenlabs" || saved === "typecast") cloud.speech = saved;
+} catch (e) {}
 try { if (localStorage.getItem(ELMODEL) === "rich") cloud.model = "rich"; } catch (e) {}
 try { const v = JSON.parse(localStorage.getItem(ELVOICES) || "{}"); if (v && typeof v === "object") cloud.voices = v; } catch (e) {}
 // Restore just the selected voices without fetching the catalogue on every visit.
@@ -75,10 +78,16 @@ try {
   }
 } catch (e) {}
 let elListKey = cloud.key;
-function useElSpeech(f) {
-  return !!(cloud.speech === "elevenlabs" && cloud.key && f && cloud.voices[f.id]);
+function speechProvider() {
+  return cloud.speech === "typecast" ? tc : cloud.speech === "elevenlabs" ? cloud : null;
 }
-const cloudOn = (f) => !!(cloud.key && f && cloud.voices[f.id] && cloud.fails < 2);
+function useExternalSpeech(f) {
+  const provider = speechProvider();
+  return !!(provider?.key && f && provider.voices[f.id]);
+}
+// Classic calls normally use the saved ElevenLabs voices. Don't send text to
+// that account if the guardian selected Typecast and the live call failed.
+const cloudOn = (f) => !!(cloud.speech !== "typecast" && cloud.key && f && cloud.voices[f.id] && cloud.fails < 2);
 const cloudChosen = () => !!cloud.key && FRIENDS.some((f) => cloud.voices[f.id]);
 function saveCloud() {
   try {
@@ -191,8 +200,10 @@ async function elListVoices(key) {
 }
 const elPicks = () => Object.fromEntries(FRIENDS.map(f => [f.id, $("elVoice_" + f.id).value]));
 function showSpeechOptions() {
-  const hybrid = $("setOaSpeech").value === "elevenlabs";
-  $("oaVoices").hidden = hybrid;
+  const choice = $("setOaSpeech").value, hybrid = choice === "elevenlabs";
+  $("oaVoices").hidden = choice !== "openai";
+  $("tcSettings").hidden = choice !== "typecast";
+  $("elSettings").hidden = choice === "typecast";
   $("elHint").hidden = !hybrid;
   // The live and classic calls share the same voice choices and previews.
   if (hybrid && $("moreWays").contains($("elSettings"))) $("speechPicker").after($("elSettings"));
@@ -235,12 +246,14 @@ async function loadElVoices() {
   finally { $("btnLoadVoices").disabled = false; }
 }
 let elPreview = 0;
-function stopElPreview() {
+function stopVoicePreview() {
+  stopOaPreview?.();
+  stopTcPreview();
   elPreview++;
   if (cloud.el && !cloud.el.srcObject) cloud.el.pause();
 }
 async function tryElVoice(f) {
-  stopElPreview();
+  stopVoicePreview();
   const preview = elPreview;
   const key = $("setElKey").value.trim(), id = $("elVoice_" + f.id).value;
   if (!id || !key) { tryVoice(f); return; }
@@ -712,9 +725,10 @@ function openRing(f) {
   $("ringName").textContent = f.title || f.name;
   show("scrRing"); ringStart();
   cloud.fails = 0;
+  tc.fails = 0;
   if (useRealtime()) {
     unlockAudio();
-    if (useElSpeech(f)) warmVoiceConnection();
+    if (useExternalSpeech(f)) warmVoiceConnection();
   }
   else if (cloudOn(f) && !voice.muted) { // this tap opens the sound door, and the greeting is fetched while the phone rings
     unlockAudio();
@@ -826,11 +840,12 @@ function renderHome() {
 }
 function renderStatus() {
   const live = useRealtime();
-  const mixed = cloud.speech === "elevenlabs";
-  const voiced = FRIENDS.filter(useElSpeech);
-  const warning = !mixed ? "" : !cloud.key ? "ElevenLabs 키가 없어 OpenAI 목소리로 말해요."
-    : cloud.problem ? `ElevenLabs에 문제가 있어요. (${cloud.problem})` + (voiced.length ? "" : " OpenAI 목소리로 말해요.")
-    : !voiced.length ? "ElevenLabs 목소리를 고르기 전에는 OpenAI 목소리로 말해요." : "";
+  const mixed = speechProvider();
+  const service = mixed === tc ? "타입캐스트" : "ElevenLabs";
+  const voiced = FRIENDS.filter(useExternalSpeech);
+  const warning = !mixed ? "" : !mixed.key ? `${service} 키가 없어 OpenAI 목소리로 말해요.`
+    : mixed.problem ? `${service}에 문제가 있어요. (${mixed.problem})` + (voiced.length ? "" : " OpenAI 목소리로 말해요.")
+    : !voiced.length ? `${service} 목소리를 고르기 전에는 OpenAI 목소리로 말해요.` : "";
   const note = live ? (oa.problem ? `지난 통화에서 OpenAI 연결에 문제가 있었어요. (${oa.problem})` : warning)
     : mixed && !oa.key ? "OpenAI로 대화하려면 보호자 설정에서 OpenAI 키도 넣어 주세요."
     : !ear.ok ? "이 브라우저에서는 말로 대화할 수 없어요. 안드로이드는 크롬, 아이폰은 사파리에서 이 주소를 열어 주세요."
@@ -846,17 +861,20 @@ function renderStatus() {
       : "켜짐. OpenAI 실시간 음성으로 듣고 바로 대답해요. 통화 방식은 '가볍게'예요. 보호자 설정에서 '더 똑똑하게'로 바꿀 수 있어요.");
     const names = friends => friends.map(f => f.name).join("·");
     const who = voiced.length === FRIENDS.length ? "네 친구 모두" : names(voiced);
+    const model = mixed === tc ? "스마트 이모션" : cloud.model === "quick" ? "Flash" : "Multilingual";
     row("목소리", !voiced.length ? warning || "켜짐. OpenAI 목소리로 말해요."
-      : `${who} · ElevenLabs (${cloud.model === "quick" ? "Flash" : "Multilingual"})` +
-        (voiced.length < FRIENDS.length ? ` / ${names(FRIENDS.filter(f => !useElSpeech(f)))} · OpenAI` : "") +
-        (cloud.problem ? " · 문제가 생기면 기기 목소리나 말풍선으로 이어가요." : ""));
+      : `${who} · ${service} (${model})` +
+        (voiced.length < FRIENDS.length ? ` / ${names(FRIENDS.filter(f => !useExternalSpeech(f)))} · OpenAI` : "") +
+        (mixed.problem ? " · 문제가 생기면 기기 목소리나 말풍선으로 이어가요." : ""));
+    if (mixed === tc && voiced.length) row("음성 출처", tcCredit(tc.voices));
     row("마이크", (handsFree ? "켜짐. 친구 말이 끝나면 그냥 말하면 돼요." : "켜짐. 노란 버튼을 누르고 말하면 돼요.") + " 처음에 마이크를 물으면 허용해 주세요.");
     return;
   }
   row("AI 대화", brain.api && !brain.off ? (brain.problem ? `켜짐. 다만 지난 통화에서 연결에 문제가 있었어요. (${problemText(brain.problem)})` : "켜짐. 아이 말에 맞춰 대답해요.")
     : brain.key ? "꺼짐. API 키가 맞지 않아요. 보호자 설정에서 확인해 주세요."
     : "꺼짐. 준비된 말만 해요. 보호자 설정에서 OpenAI 키를 넣어 주세요.");
-  row("목소리", cloudChosen() ? (cloud.problem ? `AI 목소리에 문제가 있어서 기기 목소리로 말했어요. (${cloud.problem})` : "켜짐. AI 목소리로 말해요.")
+  row("목소리", mixed === tc ? "타입캐스트는 OpenAI 통화에서 쓸 수 있어요. 지금은 기기 목소리나 말풍선으로 이어가요."
+    : cloudChosen() ? (cloud.problem ? `AI 목소리에 문제가 있어서 기기 목소리로 말했어요. (${cloud.problem})` : "켜짐. AI 목소리로 말해요.")
     : cloud.key ? "AI 목소리 키는 있는데 목소리를 아직 못 골랐어요. 보호자 설정에서 목소리 불러오기를 눌러 주세요."
     : voice.synth && voice.fail < 3 ? "켜짐. 기기 목소리로 말해요. 소리가 안 나면 무음 모드와 음량을 확인해 주세요." : "꺼짐. 이 브라우저는 소리를 못 내요. 말풍선으로 보여 줘요.");
   row("마이크", canHear() ? (handsFree ? "켜짐. 친구 말이 끝나면 그냥 말하면 돼요." : "켜짐. 노란 버튼을 누르고 말하면 돼요.") : "꺼짐. 이 브라우저는 말을 못 들어요. 안드로이드는 크롬, 아이폰은 사파리로 열어 주세요.");
@@ -883,6 +901,7 @@ function openSettings() {
   $("setElKey").value = cloud.key; $("setElModel").value = cloud.model; fillElVoices(cloud.voices);
   elNote(cloudChosen() ? "저장한 목소리예요. 전체 목록은 다시 불러오세요." : "");
   $("setOaKey").value = oa.key; $("setOaModel").value = oa.size; fillOaVoices(); oaNote("");
+  fillTcForm();
   $("moreWays").open = !!(brain.key || (cloud.key && cloud.speech === "openai") || voice.pick);
   for (const b of $("themePicks").children) b.setAttribute("aria-pressed", String(b.dataset.id === settings.theme));
   show("scrSettings");
@@ -890,6 +909,7 @@ function openSettings() {
 function init() {
   initBubbleLive();
   initHome();
+  initTcForm();
   for (let a = 3; a <= 9; a++) { const o = document.createElement("option"); o.value = String(a); o.textContent = `${a}살`; $("setAge").append(o); }
   for (const t of THEMES) {
     const b = document.createElement("button"); b.type = "button"; b.className = "pick"; b.dataset.id = t.id; b.textContent = t.label;
@@ -900,6 +920,8 @@ function init() {
   // Each part saves on its own, so a problem in one can never keep the guardian on this screen.
   const step = (fn) => { try { fn(); } catch (e) { if (window.__oops) window.__oops("저장: " + ((e && e.message) || e)); } };
   const saveAll = () => {
+   step(stopVoicePreview);
+   step(readTcForm);
    step(() => {
     settings.name = $("setName").value.trim().slice(0, 10);
     settings.age = Number($("setAge").value) || 5;
@@ -921,15 +943,14 @@ function init() {
     makeBrain();
    });
    step(() => {
-    stopElPreview();
     const key = $("setElKey").value.trim();
     if (!key || key !== cloud.key) cloud.voices = {};
     if (!key || key !== elListKey) { cloud.list = []; elListKey = key; }
     cloud.key = key; cloud.model = $("setElModel").value === "quick" ? "quick" : "rich";
-    cloud.speech = $("setOaSpeech").value === "elevenlabs" ? "elevenlabs" : "openai";
+    cloud.speech = $("setOaSpeech").value;
     if (cloud.list.length) cloud.voices = elPicks();
     cloud.fails = 0; cloud.problem = ""; saveCloud();
-    if (cloud.key && !Object.keys(cloud.voices).length && !cloud.list.length) {
+    if (cloud.speech !== "typecast" && cloud.key && !Object.keys(cloud.voices).length && !cloud.list.length) {
       const ek = cloud.key;
       elListVoices(ek).then((list) => {
         if (cloud.key !== ek || elListKey !== ek || cloud.list.length || Object.keys(cloud.voices).length) return;
@@ -953,12 +974,12 @@ function init() {
   for (const f of FRIENDS) $("oaTry_" + f.id).addEventListener("click", () => oaProbe(f));
   $("btnTryVoice").addEventListener("click", () => tryVoice(FRIENDS[0]));
   $("btnLoadVoices").addEventListener("click", loadElVoices);
-  $("setOaSpeech").addEventListener("change", () => { stopElPreview(); showSpeechOptions(); });
-  $("setElKey").addEventListener("input", () => { stopElPreview(); elNote(""); fillElVoices(cloud.voices); });
-  $("setElModel").addEventListener("change", () => { stopElPreview(); elNote(""); });
+  $("setOaSpeech").addEventListener("change", () => { stopVoicePreview(); showSpeechOptions(); });
+  $("setElKey").addEventListener("input", () => { stopVoicePreview(); elNote(""); fillElVoices(cloud.voices); });
+  $("setElModel").addEventListener("change", () => { stopVoicePreview(); elNote(""); });
   for (const f of FRIENDS) {
     $("elTry_" + f.id).addEventListener("click", () => tryElVoice(f));
-    $("elVoice_" + f.id).addEventListener("change", () => { stopElPreview(); elNote(""); showSpeechOptions(); });
+    $("elVoice_" + f.id).addEventListener("change", () => { stopVoicePreview(); elNote(""); showSpeechOptions(); });
   }
   $("btnTestKey").addEventListener("click", async () => {
     const k = $("setKey").value.trim();

@@ -11,6 +11,15 @@
 - 키가 없으면 미리 준비된 말과 기기 목소리로만 통화합니다.
 - OpenAI 연결을 쓰지 않을 때는 `다른 방법으로 연결하기`에서 Claude API 키와 기기 또는 ElevenLabs 목소리를 설정할 수 있어요.
 
+## 타입캐스트 스마트 이모션으로 미리 듣고 통화하기
+
+1. [타입캐스트 API 콘솔](https://studio.typecast.ai/developers/api)에 로그인해요. 처음이라면 무료 API 플랜을 시작하고 자동으로 발급된 키를 복사해요. 스튜디오와 API는 별도 플랜이에요.
+2. `보호자 설정`에서 `통화할 때 친구 목소리`를 **OpenAI 대화 + 타입캐스트**로 바꾸고 타입캐스트 API 키를 붙여 넣어요. 이때부터 OpenAI 키 없이도 각 친구 옆의 `들어 보기`를 누를 수 있어요. 미리 듣기는 고정된 인사말로 하고 마이크를 켜지 않아요.
+3. 마리는 채린이, 송이는 준우, 파랑이는 김고트, 산타는 산타할아버지로 시작해요. 네 목소리를 바꿔 보거나 일부 친구만 OpenAI로 선택할 수 있어요.
+4. 실제 통화에는 [OpenAI API 키](https://platform.openai.com/api-keys)도 넣고 `저장`을 눌러요. `OpenAI 연결 확인`은 OpenAI 기본 음성만 시험해요. 첫 화면에서 친구를 고르고 전화를 받으면 선택한 목소리로 말해요.
+
+친구의 첫 문장부터 음성을 요청하고, 이어지는 문장에 같은 답변의 앞부분을 함께 보내 감정을 이어 가요. 스마트 이모션은 자동으로 적용돼요. 타입캐스트 키를 비우고 저장하면 기기에서 그 키를 지우고 OpenAI 목소리를 사용해요. 통화 중 타입캐스트에 문제가 생기면 기기 목소리나 말풍선으로 이어 가요. 첫 화면의 `통화 상태`에서 확인해 주세요.
+
 ## OpenAI로 대화하고 친구마다 ElevenLabs 목소리 고르기
 
 1. 폰의 `보호자 설정`에서 OpenAI 키를 넣고 `통화할 때 친구 목소리`를 **OpenAI 대화 + ElevenLabs 목소리**로 바꿔요.
@@ -22,8 +31,9 @@
 
 ### 비용과 개인정보
 
-- OpenAI와 ElevenLabs의 API 사용료는 각각 계산돼요. 연결 확인과 미리 듣기도 사용량에 포함될 수 있어요. 키는 개인 폰의 해당 브라우저에만 저장하세요. 저장소나 채팅에는 올리지 마세요.
-- OpenAI에 마이크 소리와 별명, 나이, 미리 알려 줄 말이 전달돼요. ElevenLabs에는 친구가 읽을 답변만 보내요. 답변에 대화 내용이나 별명이 들어갈 수 있어요.
+- OpenAI와 선택한 음성 서비스의 API 사용료는 각각 계산돼요. 연결 확인과 미리 듣기도 사용량에 포함될 수 있어요. 키는 개인 폰의 해당 브라우저에만 저장하세요. 저장소나 채팅에는 올리지 마세요.
+- OpenAI에 마이크 소리와 별명, 나이, 미리 알려 줄 말이 전달돼요. 타입캐스트나 ElevenLabs에는 친구가 읽을 답변만 보내요. 답변에 대화 내용이나 별명이 들어갈 수 있어요.
+- [타입캐스트 무료 API 플랜](https://typecast.ai/kr/pricing/api/)은 비상업용이며 [출처 표시](https://typecast.ai/kr/guideline/)가 필요해요. 선택한 목소리 이름과 출처는 보호자 설정과 통화 상태에 표시해요.
 - 보호자가 먼저 시험하고 실명, 연락처 같은 개인정보는 넣지 마세요. 만 13세 미만의 개인정보를 OpenAI에 보내기 전에 [아동 이용 안내](https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance/)에 따라 데이터 보관 안 함(ZDR)을 적용해야 해요. 이 웹페이지에서는 ZDR을 켤 수 없어요.
 
 ## 통화하면서 놀기
@@ -56,6 +66,8 @@ git push origin main main:gh-pages
 - `src/artifact.html`: 화면, 그림, 얼굴 표정과 입 모양
 - `src/standalone.js`: 듣기, 말하기(기기 목소리와 AI 목소리), 통화 흐름, 친구의 말투 규칙
 - `src/realtime.js`: OpenAI 실시간 음성 통화(WebRTC)
-- `src/live-voice.js`: OpenAI 답변을 문장별로 ElevenLabs 목소리로 재생하고 입 모양과 말풍선 맞추기
+- `src/typecast.js`: 타입캐스트 목소리 설정, 스마트 이모션 음성 요청과 미리 듣기
+- `src/live-voice.js`: OpenAI 답변을 문장별로 타입캐스트 또는 ElevenLabs 목소리로 재생하고 입 모양과 말풍선 맞추기
+- `checks/`에서 `node hybrid-voice.js typecast`로 타입캐스트 미리 듣기와 모의 통화 검사
 - `checks/hybrid-voice.js`: 실제 API 호출 없이 네 친구의 목소리, 첫 문장 재생, 끼어들기, 자동 듣기와 오류 시 대체 음성 검사
 - `src/brain.js`: Claude API 연결
