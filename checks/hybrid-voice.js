@@ -164,6 +164,7 @@ function fakeCall() {
 
     await page.goto(url);
     await page.tap('#btnSettings');
+    await page.fill('#setVolume', '60');
     assert.equal(await page.inputValue('#setOaSpeech'), 'openai');
     assert.equal(await page.isVisible('#tcSettings'), false);
     await page.selectOption('#setOaSpeech', provider);
@@ -192,6 +193,7 @@ function fakeCall() {
         await page.tap('#tcTry_' + id);
         plays++;
         await page.waitForFunction(count => rtc.plays === count, plays);
+        assert.equal(await page.evaluate(() => rtc.player.volume), .6);
         assert.equal(tts.at(-1).id, value);
       }
       assert.equal(tts.length, 4);
@@ -230,6 +232,11 @@ function fakeCall() {
     await emit(created('a'), delta('a', '(손을 흔들어!'), delta('a', ') 파란 물'), delta('a', '고기가 왔어!'));
     // Withhold the rest of the answer until the first sentence is actually playing.
     await page.waitForFunction(() => rtc.plays === 1);
+    assert.equal(await page.evaluate(() => rtc.player.volume), .6);
+    await page.tap('#btnVolume');
+    await page.fill('#liveVolume', '45');
+    assert.equal(await page.evaluate(() => rtc.player.volume), .45);
+    await page.tap('#btnVolume');
     assert.deepEqual(tts.map(x => x.text), [first]);
     assert.equal(await page.evaluate(() => rtc.mic.enabled), false);
     const raw = '(손을 흔들어!) ' + full;
@@ -238,6 +245,7 @@ function fakeCall() {
     assert.deepEqual(tts.map(x => x.text), [first, second]);
     if (typecast) assert.deepEqual(tts.map(x => x.previous), [undefined, first]);
     assert.equal(await page.evaluate(() => rtc.plays), 2);
+    assert.equal(await page.evaluate(() => rtc.player.volume), .45);
     assert((await page.textContent('#capSaid')).endsWith(second));
 
     await page.tap('#btnMic');

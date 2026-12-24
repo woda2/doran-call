@@ -244,7 +244,7 @@ body:has(.ring[data-ringing="santa"]:not([hidden])){
 .call-top .id{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;line-height:1.15;text-shadow:0 1px 5px #052745,0 1px 10px #052745}
 .call-top .nm{font-family:var(--font-display);font-size:1.4rem}
 .call-top .sub{color:#fff;font-size:.8rem;font-weight:bold}
-.timer,.sound-btn,.bubble-bar{display:flex;align-items:center;justify-content:center;gap:6px;border:var(--rim);
+.timer,.sound-btn,.bubble-bar,.with-volume{display:flex;align-items:center;justify-content:center;gap:6px;border:var(--rim);
   background:var(--glass);border-radius:999px;color:white;box-shadow:0 3px 7px #042c5324;backdrop-filter:blur(10px)}
 .timer{font:1.06rem var(--font-display);font-variant-numeric:tabular-nums;padding:5px 10px;min-height:36px}
 .timer::before{content:"";width:8px;height:8px;border-radius:50%;background:#67ffbf;box-shadow:0 0 6px #3cfdb677}
@@ -252,6 +252,16 @@ body:has(.ring[data-ringing="santa"]:not([hidden])){
 .sound-slot,.sound-btn{width:44px;height:44px;flex:none}
 .sound-btn .ic{width:22px;height:22px}
 .sound-btn[aria-expanded="true"],.sound-btn[aria-pressed="true"]{background:white;color:#134b77}
+.with-volume{width:auto;gap:0}
+.with-volume .sound-btn{border:0;box-shadow:none;backdrop-filter:none}
+.with-volume .sound-btn[aria-pressed="false"],#btnVolume[aria-expanded="false"]{background:none}
+#btnVolume{position:relative;width:52px;font:bold .88rem/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:0 6px}
+#btnVolume[aria-expanded="false"]::before{content:"";position:absolute;left:0;height:22px;border-left:1px solid #ffffff60}
+#volumeBar output{min-width:3em}
+@media(max-width:440px){
+  .call-kind,.call-top .sub span{display:none}
+  .call-top .nm{font-size:1.16rem}
+}
 .bubble-bar{position:relative;z-index:3;margin:68px var(--gutter) 0;padding:4px 16px;background:#082643e6;font:1rem var(--font-display)}
 .bubble-bar input{flex:1;min-width:0;height:40px;accent-color:var(--sun)}
 .bubble-bar output{min-width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
@@ -312,6 +322,11 @@ body:has(.ring[data-ringing="santa"]:not([hidden])){
   .typebar{gap:5px}
   .typebar .small-round{width:46px;height:46px}
   .typebar input{font-size:1rem;padding-inline:10px}
+}
+@media(max-width:355px){
+  .timer::before{display:none}
+  .call-top .nm{font-size:1rem}
+  .call-top .sub{font-size:.68rem}
 }
 @media(max-height:680px){
   .dock{padding-block:8px;gap:6px}
@@ -618,7 +633,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <ul class="friends" id="friendList"></ul>
     <details class="grown">
       <summary>
-        <strong>보호자께 <span class="ver">· 버전 26</span></strong>
+        <strong>보호자께 <span class="ver">· 버전 27</span></strong>
         <span class="status-toggle">통화 상태 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="guardian-note">친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</span>
         <span class="notice" id="noticeLine" role="status" hidden></span>
@@ -680,6 +695,19 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
       <small>0이면 말풍선이 그림을 가리고, 100이면 글자만 보여요.</small>
     </div>
     
+    <div class="field" id="volumeField">
+      <label for="setVolume">친구 음량<output id="volumeNum" for="setVolume"></output></label>
+      <input id="setVolume" type="range" min="5" max="100" step="5">
+      <small>통화 중에는 오른쪽 위 스피커 옆 숫자를 누르세요. 100%에서도 작으면 폰의 미디어 음량을 올려 주세요.</small>
+    </div>
+    <div class="field" id="androidAudio" hidden>
+      <label for="setAudioMode">안드로이드 음량 버튼</label>
+      <select id="setAudioMode">
+        <option value="media">미디어 음량 우선</option>
+        <option value="call">메아리 제거 우선 (기존)</option>
+      </select>
+      <small>OpenAI 통화에서 소리가 울리거나 아이 말이 잘 안 들리면 메아리 제거를 선택해 보세요. 기종에 따라 통화 음량이 뜰 수 있어요.</small>
+    </div>
     <div class="field">
       <label for="setTalk">말하는 방법</label>
       <select id="setTalk"><option value="tap">노란 버튼을 누르고 말하기</option><option value="auto">버튼 없이 자동으로 듣기</option></select>
@@ -783,10 +811,14 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
         <button class="sound-btn" id="btnSound" type="button" aria-label="소리 끄기" aria-pressed="false">
           <svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="soundWave" d="M16.5 8.5a5 5 0 0 1 0 7"/><path id="soundX" d="M16 9l5 6M21 9l-5 6" visibility="hidden"/></svg>
         </button>
+        <button class="sound-btn" id="btnVolume" type="button" aria-label="친구 음량 조절" aria-expanded="false" aria-controls="volumeBar" hidden>100%</button>
       </div>
     </div>
     <div class="bubble-bar" id="bubbleBar" hidden>
       <span>말풍선</span><input id="liveBubble" type="range" min="0" max="100" step="5" aria-label="말풍선 투명도"><output id="liveBubbleNum" for="liveBubble"></output>
+    </div>
+    <div class="bubble-bar" id="volumeBar" hidden>
+      <label for="liveVolume">친구 음량</label><input id="liveVolume" type="range" min="0" max="100" step="5"><output id="liveVolumeNum" for="liveVolume"></output>
     </div>
     <div class="captions">
       <p class="cap-friend" id="capFriend" aria-live="polite" hidden><span class="said" id="capSaid"></span><span class="rest" id="capRest"></span></p>
@@ -863,7 +895,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 /* ================= settings ================= */
 const KEY = "doran.settings.v1";
-const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5, bubble: 40 };
+const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5, bubble: 40, volume: 100, audioMode: "media" };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "{}");
   if (s && typeof s === "object") {
@@ -873,6 +905,8 @@ try {
     if (typeof s.memo === "string") settings.memo = s.memo.slice(0, 200);
     if ([3, 5, 10, 15].includes(s.minutes)) settings.minutes = s.minutes;
     if (typeof s.bubble === "number" && s.bubble >= 0 && s.bubble <= 100) settings.bubble = Math.round(s.bubble);
+    if (Number.isInteger(s.volume) && s.volume >= 5 && s.volume <= 100) settings.volume = s.volume;
+    if (s.audioMode === "call") settings.audioMode = "call";
   }
 } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
@@ -886,22 +920,33 @@ function fillBubbleForm() {
   const draw = () => { $("bubbleNum").textContent = s.value; applyBubble(box, Number(s.value)); };
   s.value = String(settings.bubble); s.oninput = draw; draw();
 }
-// The same choice during a call: a button in the top bar opens a slider that changes the bubbles at once.
-function initBubbleLive() {
-  const btn = $("btnBubble"), bar = $("bubbleBar"), s = $("liveBubble");
+// Only one slider may cover the stage. Close it after a few seconds of inactivity.
+let closeCallSlider = null;
+function bindCallSlider(btn, bar, s, sync) {
   let hideId = 0;
-  const close = () => { clearTimeout(hideId); bar.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  const close = () => {
+    clearTimeout(hideId); bar.hidden = true; btn.setAttribute("aria-expanded", "false");
+    closeCallSlider = null;
+  };
   const linger = () => { clearTimeout(hideId); hideId = setTimeout(close, 5000); };
   btn.addEventListener("click", () => {
     if (!bar.hidden) { close(); return; }
-    s.value = String(settings.bubble); $("liveBubbleNum").textContent = s.value;
+    closeCallSlider?.(); closeCallSlider = close;
+    sync();
     bar.hidden = false; btn.setAttribute("aria-expanded", "true"); linger();
+  });
+  s.addEventListener("input", linger);
+  s.addEventListener("change", saveSettings);
+}
+function initBubbleLive() {
+  const s = $("liveBubble");
+  bindCallSlider($("btnBubble"), $("bubbleBar"), s, () => {
+    s.value = String(settings.bubble); $("liveBubbleNum").textContent = s.value;
   });
   s.addEventListener("input", () => {
     settings.bubble = Math.round(Number(s.value)); $("liveBubbleNum").textContent = s.value;
-    applyBubble(document.documentElement, settings.bubble); linger();
+    applyBubble(document.documentElement, settings.bubble);
   });
-  s.addEventListener("change", saveSettings);
 }
 function readBubbleForm() {
   const v = Math.round(Number($("setBubble").value));
@@ -4314,6 +4359,7 @@ function tryVoice(f) {
     voice.synth.cancel();
     const u = new SpeechSynthesisUtterance(voiceSample(f));
     u.lang = "ko-KR"; u.rate = 1; u.pitch = TONE[f.id];
+    u.volume = voiceLevel();
     const v = findVoice($("setVoice").value, f); if (v) u.voice = v;
     voice.utter = u; voice.synth.speak(u);
   } catch (e) {}
@@ -4415,9 +4461,53 @@ function clip(voiceId, text, key, model) {
   }
   return p;
 }
+// The app's level scales the phone's volume. Zero is temporary mute, so
+// unmuting restores the last audible level instead of jumping to full volume.
+function voiceLevel() {
+  return ($("scrSettings").hidden ? settings.volume : Number($("setVolume").value)) / 100;
+}
+function setPlayerLevel(el) {
+  try { el.volume = voiceLevel(); } catch {} // some mobile players only allow hardware volume
+}
 function audioEl() {
   if (!cloud.el) { cloud.el = new Audio(); cloud.el.preload = "auto"; cloud.el.setAttribute("playsinline", ""); }
+  setPlayerLevel(cloud.el);
   return cloud.el;
+}
+function drawVolume() {
+  const level = voice.muted ? 0 : settings.volume;
+  $("liveVolume").value = String(level);
+  $("liveVolumeNum").textContent = $("btnVolume").textContent = level + "%";
+  $("btnVolume").setAttribute("aria-label", "친구 음량 조절 " + level + "%");
+  $("btnSound").setAttribute("aria-pressed", String(voice.muted));
+  $("btnSound").setAttribute("aria-label", voice.muted ? "소리 켜기" : "소리 끄기");
+  $("soundWave").setAttribute("visibility", voice.muted ? "hidden" : "visible");
+  $("soundX").setAttribute("visibility", voice.muted ? "visible" : "hidden");
+}
+function changeVolume(level) {
+  if (level > 0) settings.volume = level;
+  voice.muted = level === 0;
+  if (cloud.el) { setPlayerLevel(cloud.el); cloud.el.muted = voice.muted; }
+  if (voice.muted) { try { voice.synth?.cancel(); } catch {} }
+  drawVolume();
+}
+function initVolume() {
+  $("androidAudio").hidden = !androidAudio;
+  $("btnSound").addEventListener("click", () => changeVolume(voice.muted ? settings.volume : 0));
+  // Browsers with hardware-only volume should still have the original mute button.
+  const probe = document.createElement("audio");
+  try { probe.volume = .5; } catch {}
+  if (probe.volume !== .5) { $("volumeField").hidden = true; return; }
+  const slider = $("liveVolume"), form = $("setVolume");
+  $("soundSlot").classList.add("with-volume");
+  $("btnVolume").hidden = false;
+  bindCallSlider($("btnVolume"), $("volumeBar"), slider, drawVolume);
+  slider.addEventListener("input", () => changeVolume(Number(slider.value)));
+  form.addEventListener("input", () => {
+    $("volumeNum").textContent = form.value + "%";
+    if (cloud.el) setPlayerLevel(cloud.el);
+  });
+  drawVolume();
 }
 // Phones only let a page start sound from a tap. A blink of silence played inside a tap opens the door for the lines that arrive later.
 const SILENCE = (() => {
@@ -4614,6 +4704,7 @@ function sayDevice(text, face) {
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "ko-KR"; u.rate = 1; u.pitch = TONE[call.friend.id] || 1;
+      u.volume = voiceLevel();
       const v = findVoice(voice.pick, call.friend); if (v) u.voice = v;
       let started = false;
       u.onstart = () => {
@@ -5006,6 +5097,15 @@ function openRing(f) {
     clip(cloud.voices[f.id], f.greet(callName()), cloud.key, cloud.model).catch(() => {});
   }
 }
+function callSubtitle(text, detail = "") {
+  const sub = $("scrCall").querySelector(".id .sub");
+  sub.textContent = text;
+  if (detail) {
+    const extra = document.createElement("span");
+    extra.textContent = " · " + detail;
+    sub.append(extra);
+  }
+}
 function startCall(f) {
   ringStop(); ringFace = null; $("ringPortrait").textContent = "";
   call.token++;
@@ -5013,8 +5113,13 @@ function startCall(f) {
   ear.silent = 0;
   $("stage").innerHTML = f.build("s", "0 56 400 600");
   call.face = new Face($("stage").firstElementChild, f.cfg);
-  $("callName").textContent = f.title || `${f.kind} ${f.name}`;
-  $("scrCall").querySelector(".id .sub").textContent = useRealtime() || (brain.api && !brain.off) ? "AI 이야기 친구" : "AI 꺼짐 · 준비된 말만 해요";
+  const name = $("callName"), kind = document.createElement("span");
+  name.textContent = f.name;
+  kind.className = "call-kind";
+  if (f.title) { kind.textContent = f.title.slice(f.name.length); name.append(kind); }
+  else { kind.textContent = f.kind + " "; name.prepend(kind); }
+  if (useRealtime() || (brain.api && !brain.off)) callSubtitle("AI 이야기 친구");
+  else callSubtitle("AI 꺼짐", "준비된 말만 해요");
   $("callTimer").textContent = "00:00"; $("callTimer").classList.remove("over");
   showMe("", false); setCaption("");
   const chips = $("chips"); chips.textContent = "";
@@ -5079,6 +5184,7 @@ async function hangUp() {
 }
 function finishCall() {
   if (call.state === "off") return;
+  closeCallSlider?.();
   call.token++;
   if (call.abort) call.abort.abort();
   abortListening();
@@ -5164,6 +5270,9 @@ function keyNote(kind, detail) {
     : "확인하지 못했어요." + (detail ? ` (${problemText(detail)})` : " 잠시 뒤에 다시 해 주세요.");
 }
 function openSettings() {
+  $("setAudioMode").value = settings.audioMode;
+  $("setVolume").value = String(settings.volume);
+  $("volumeNum").textContent = settings.volume + "%";
   $("setName").value = settings.name; $("setAge").value = String(settings.age);
   $("setMemo").value = settings.memo; $("setMinutes").value = String(settings.minutes); fillBubbleForm();
   $("setKey").value = brain.key; $("setSpeed").value = brain.speed; $("setTalk").value = handsFree ? "auto" : "tap"; keyNote("");
@@ -5180,6 +5289,7 @@ function openSettings() {
 }
 function init() {
   initBubbleLive();
+  initVolume();
   initHome();
   initInstall();
   initTcForm();
@@ -5200,6 +5310,9 @@ function init() {
     settings.age = Number($("setAge").value) || 5;
     settings.memo = $("setMemo").value.trim().slice(0, 200);
     settings.minutes = Number($("setMinutes").value) || 5;
+    settings.audioMode = $("setAudioMode").value;
+    const volume = Number($("setVolume").value);
+    if (volume !== settings.volume) changeVolume(volume);
     readBubbleForm();
     const p = [...$("themePicks").children].find((x) => x.getAttribute("aria-pressed") === "true");
     settings.theme = p ? p.dataset.id : "free";
@@ -5279,15 +5392,6 @@ function init() {
     typedOnce = true; $("txtSay").value = ""; childSaid(v);
   });
   $("txtSay").addEventListener("input", () => clearTimeout(call.nudgeId));
-  $("btnSound").addEventListener("click", () => {
-    voice.muted = !voice.muted;
-    $("btnSound").setAttribute("aria-pressed", String(voice.muted));
-    $("btnSound").setAttribute("aria-label", voice.muted ? "소리 켜기" : "소리 끄기");
-    $("soundWave").setAttribute("visibility", voice.muted ? "hidden" : "visible");
-    $("soundX").setAttribute("visibility", voice.muted ? "visible" : "hidden");
-    if (voice.muted) { try { if (voice.synth) voice.synth.cancel(); } catch (e) {} }
-    if (cloud.el) cloud.el.muted = voice.muted;
-  });
   $("btnAgain").addEventListener("click", () => { if (call.friend) openRing(call.friend); });
   $("btnHome").addEventListener("click", () => show("scrHome"));
   document.addEventListener("visibilitychange", () => {
@@ -5432,7 +5536,13 @@ function oaShut(line, stream) {
   try { if (cloud.el && cloud.el.srcObject) { cloud.el.pause(); cloud.el.srcObject = null; } } catch (e) {}
 }
 const userText = (text) => ({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
-const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
+const androidAudio = navigator.userAgentData?.platform === "Android" || /Android/i.test(navigator.userAgent);
+function micOptions(mode) {
+  // Chromium on Android may switch the volume keys to communication audio
+  // when it opens a mic with hardware echo cancellation. We already mute the
+  // mic during replies. Keep noise filtering and gain for quiet voices.
+  return { audio: { echoCancellation: !androidAudio || mode === "call", noiseSuppression: true, autoGainControl: true } };
+}
 
 /* ----- one call ----- */
 const rtFresh = () => ({ on: false, line: null, mic: null, track: null, src: null, an: null, buf: null, levelWorks: false, responseId: "",
@@ -5732,7 +5842,7 @@ function rtFail(tok, why) {
   if (tok !== call.token || call.state === "off" || !call.friend) return;
   if (call.state === "ending") { finishCall(); return; }
   setMode(canHear() && !typedOnce ? "voice" : "type");
-  if (!(brain.api && !brain.off)) $("scrCall").querySelector(".id .sub").textContent = "AI 연결 실패 · 준비된 말만 해요";
+  if (!(brain.api && !brain.off)) callSubtitle("AI 연결 실패", "준비된 말만 해요");
   greetClassic(call.friend);
 }
 function rtLost(tok) {
@@ -5750,7 +5860,7 @@ async function rtBegin(f) {
   unlockAudio(); primeDeviceVoice(); // inside the tap, so sound may start later without another tap
   try { if (audio.ctx && audio.ctx.resume) audio.ctx.resume().catch(() => {}); } catch (e) {}
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia(MIC); }
+  try { stream = await navigator.mediaDevices.getUserMedia(micOptions(settings.audioMode)); }
   catch (e) { if (live()) rtFail(tok, "마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); return; }
   if (!live()) { oaShut(null, stream); return; }
   rt.mic = stream; rt.track = stream.getAudioTracks()[0]; rt.track.enabled = false;
@@ -5861,7 +5971,7 @@ async function oaProbe(f) {
   };
   stopOaPreview = stop;
   try {
-    try { stream = await navigator.mediaDevices.getUserMedia(MIC); }
+    try { stream = await navigator.mediaDevices.getUserMedia(micOptions($("setAudioMode").value)); }
     catch (e) { throw new Error("마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); }
     if (stopOaPreview !== stop) { stream.getTracks().forEach(t => t.stop()); return; }
     for (const t of stream.getAudioTracks()) t.enabled = false;

@@ -17,6 +17,19 @@ const core = js.slice(0, js.indexOf(MARK));
 if (!css || !markup.includes('id="scrCall"') || !core.includes("class Face")) throw new Error("src/artifact.html no longer has the expected shape");
 
 const keyFields = `
+    <div class="field" id="volumeField">
+      <label for="setVolume">친구 음량<output id="volumeNum" for="setVolume"></output></label>
+      <input id="setVolume" type="range" min="5" max="100" step="5">
+      <small>통화 중에는 오른쪽 위 스피커 옆 숫자를 누르세요. 100%에서도 작으면 폰의 미디어 음량을 올려 주세요.</small>
+    </div>
+    <div class="field" id="androidAudio" hidden>
+      <label for="setAudioMode">안드로이드 음량 버튼</label>
+      <select id="setAudioMode">
+        <option value="media">미디어 음량 우선</option>
+        <option value="call">메아리 제거 우선 (기존)</option>
+      </select>
+      <small>OpenAI 통화에서 소리가 울리거나 아이 말이 잘 안 들리면 메아리 제거를 선택해 보세요. 기종에 따라 통화 음량이 뜰 수 있어요.</small>
+    </div>
     <div class="field">
       <label for="setTalk">말하는 방법</label>
       <select id="setTalk"><option value="tap">노란 버튼을 누르고 말하기</option><option value="auto">버튼 없이 자동으로 듣기</option></select>

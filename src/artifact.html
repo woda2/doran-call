@@ -236,7 +236,7 @@ body:has(.ring[data-ringing="santa"]:not([hidden])){
 .call-top .id{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;line-height:1.15;text-shadow:0 1px 5px #052745,0 1px 10px #052745}
 .call-top .nm{font-family:var(--font-display);font-size:1.4rem}
 .call-top .sub{color:#fff;font-size:.8rem;font-weight:bold}
-.timer,.sound-btn,.bubble-bar{display:flex;align-items:center;justify-content:center;gap:6px;border:var(--rim);
+.timer,.sound-btn,.bubble-bar,.with-volume{display:flex;align-items:center;justify-content:center;gap:6px;border:var(--rim);
   background:var(--glass);border-radius:999px;color:white;box-shadow:0 3px 7px #042c5324;backdrop-filter:blur(10px)}
 .timer{font:1.06rem var(--font-display);font-variant-numeric:tabular-nums;padding:5px 10px;min-height:36px}
 .timer::before{content:"";width:8px;height:8px;border-radius:50%;background:#67ffbf;box-shadow:0 0 6px #3cfdb677}
@@ -244,6 +244,16 @@ body:has(.ring[data-ringing="santa"]:not([hidden])){
 .sound-slot,.sound-btn{width:44px;height:44px;flex:none}
 .sound-btn .ic{width:22px;height:22px}
 .sound-btn[aria-expanded="true"],.sound-btn[aria-pressed="true"]{background:white;color:#134b77}
+.with-volume{width:auto;gap:0}
+.with-volume .sound-btn{border:0;box-shadow:none;backdrop-filter:none}
+.with-volume .sound-btn[aria-pressed="false"],#btnVolume[aria-expanded="false"]{background:none}
+#btnVolume{position:relative;width:52px;font:bold .88rem/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:0 6px}
+#btnVolume[aria-expanded="false"]::before{content:"";position:absolute;left:0;height:22px;border-left:1px solid #ffffff60}
+#volumeBar output{min-width:3em}
+@media(max-width:440px){
+  .call-kind,.call-top .sub span{display:none}
+  .call-top .nm{font-size:1.16rem}
+}
 .bubble-bar{position:relative;z-index:3;margin:68px var(--gutter) 0;padding:4px 16px;background:#082643e6;font:1rem var(--font-display)}
 .bubble-bar input{flex:1;min-width:0;height:40px;accent-color:var(--sun)}
 .bubble-bar output{min-width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
@@ -304,6 +314,11 @@ body:has(.ring[data-ringing="santa"]:not([hidden])){
   .typebar{gap:5px}
   .typebar .small-round{width:46px;height:46px}
   .typebar input{font-size:1rem;padding-inline:10px}
+}
+@media(max-width:355px){
+  .timer::before{display:none}
+  .call-top .nm{font-size:1rem}
+  .call-top .sub{font-size:.68rem}
 }
 @media(max-height:680px){
   .dock{padding-block:8px;gap:6px}
@@ -611,10 +626,14 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
         <button class="sound-btn" id="btnSound" type="button" aria-label="소리 끄기" aria-pressed="false">
           <svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="soundWave" d="M16.5 8.5a5 5 0 0 1 0 7"/><path id="soundX" d="M16 9l5 6M21 9l-5 6" visibility="hidden"/></svg>
         </button>
+        <button class="sound-btn" id="btnVolume" type="button" aria-label="친구 음량 조절" aria-expanded="false" aria-controls="volumeBar" hidden>100%</button>
       </div>
     </div>
     <div class="bubble-bar" id="bubbleBar" hidden>
       <span>말풍선</span><input id="liveBubble" type="range" min="0" max="100" step="5" aria-label="말풍선 투명도"><output id="liveBubbleNum" for="liveBubble"></output>
+    </div>
+    <div class="bubble-bar" id="volumeBar" hidden>
+      <label for="liveVolume">친구 음량</label><input id="liveVolume" type="range" min="0" max="100" step="5"><output id="liveVolumeNum" for="liveVolume"></output>
     </div>
     <div class="captions">
       <p class="cap-friend" id="capFriend" aria-live="polite" hidden><span class="said" id="capSaid"></span><span class="rest" id="capRest"></span></p>
@@ -664,7 +683,7 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 /* ================= settings ================= */
 const KEY = "doran.settings.v1";
-const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5, bubble: 40 };
+const settings = { name: "", age: 5, theme: "free", memo: "", minutes: 5, bubble: 40, volume: 100, audioMode: "media" };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || "{}");
   if (s && typeof s === "object") {
@@ -674,6 +693,8 @@ try {
     if (typeof s.memo === "string") settings.memo = s.memo.slice(0, 200);
     if ([3, 5, 10, 15].includes(s.minutes)) settings.minutes = s.minutes;
     if (typeof s.bubble === "number" && s.bubble >= 0 && s.bubble <= 100) settings.bubble = Math.round(s.bubble);
+    if (Number.isInteger(s.volume) && s.volume >= 5 && s.volume <= 100) settings.volume = s.volume;
+    if (s.audioMode === "call") settings.audioMode = "call";
   }
 } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) {} };
@@ -687,22 +708,33 @@ function fillBubbleForm() {
   const draw = () => { $("bubbleNum").textContent = s.value; applyBubble(box, Number(s.value)); };
   s.value = String(settings.bubble); s.oninput = draw; draw();
 }
-// The same choice during a call: a button in the top bar opens a slider that changes the bubbles at once.
-function initBubbleLive() {
-  const btn = $("btnBubble"), bar = $("bubbleBar"), s = $("liveBubble");
+// Only one slider may cover the stage. Close it after a few seconds of inactivity.
+let closeCallSlider = null;
+function bindCallSlider(btn, bar, s, sync) {
   let hideId = 0;
-  const close = () => { clearTimeout(hideId); bar.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  const close = () => {
+    clearTimeout(hideId); bar.hidden = true; btn.setAttribute("aria-expanded", "false");
+    closeCallSlider = null;
+  };
   const linger = () => { clearTimeout(hideId); hideId = setTimeout(close, 5000); };
   btn.addEventListener("click", () => {
     if (!bar.hidden) { close(); return; }
-    s.value = String(settings.bubble); $("liveBubbleNum").textContent = s.value;
+    closeCallSlider?.(); closeCallSlider = close;
+    sync();
     bar.hidden = false; btn.setAttribute("aria-expanded", "true"); linger();
+  });
+  s.addEventListener("input", linger);
+  s.addEventListener("change", saveSettings);
+}
+function initBubbleLive() {
+  const s = $("liveBubble");
+  bindCallSlider($("btnBubble"), $("bubbleBar"), s, () => {
+    s.value = String(settings.bubble); $("liveBubbleNum").textContent = s.value;
   });
   s.addEventListener("input", () => {
     settings.bubble = Math.round(Number(s.value)); $("liveBubbleNum").textContent = s.value;
-    applyBubble(document.documentElement, settings.bubble); linger();
+    applyBubble(document.documentElement, settings.bubble);
   });
-  s.addEventListener("change", saveSettings);
 }
 function readBubbleForm() {
   const v = Math.round(Number($("setBubble").value));

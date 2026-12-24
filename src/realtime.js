@@ -116,7 +116,13 @@ function oaShut(line, stream) {
   try { if (cloud.el && cloud.el.srcObject) { cloud.el.pause(); cloud.el.srcObject = null; } } catch (e) {}
 }
 const userText = (text) => ({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
-const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
+const androidAudio = navigator.userAgentData?.platform === "Android" || /Android/i.test(navigator.userAgent);
+function micOptions(mode) {
+  // Chromium on Android may switch the volume keys to communication audio
+  // when it opens a mic with hardware echo cancellation. We already mute the
+  // mic during replies. Keep noise filtering and gain for quiet voices.
+  return { audio: { echoCancellation: !androidAudio || mode === "call", noiseSuppression: true, autoGainControl: true } };
+}
 
 /* ----- one call ----- */
 const rtFresh = () => ({ on: false, line: null, mic: null, track: null, src: null, an: null, buf: null, levelWorks: false, responseId: "",
@@ -416,7 +422,7 @@ function rtFail(tok, why) {
   if (tok !== call.token || call.state === "off" || !call.friend) return;
   if (call.state === "ending") { finishCall(); return; }
   setMode(canHear() && !typedOnce ? "voice" : "type");
-  if (!(brain.api && !brain.off)) $("scrCall").querySelector(".id .sub").textContent = "AI 연결 실패 · 준비된 말만 해요";
+  if (!(brain.api && !brain.off)) callSubtitle("AI 연결 실패", "준비된 말만 해요");
   greetClassic(call.friend);
 }
 function rtLost(tok) {
@@ -434,7 +440,7 @@ async function rtBegin(f) {
   unlockAudio(); primeDeviceVoice(); // inside the tap, so sound may start later without another tap
   try { if (audio.ctx && audio.ctx.resume) audio.ctx.resume().catch(() => {}); } catch (e) {}
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia(MIC); }
+  try { stream = await navigator.mediaDevices.getUserMedia(micOptions(settings.audioMode)); }
   catch (e) { if (live()) rtFail(tok, "마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); return; }
   if (!live()) { oaShut(null, stream); return; }
   rt.mic = stream; rt.track = stream.getAudioTracks()[0]; rt.track.enabled = false;
@@ -545,7 +551,7 @@ async function oaProbe(f) {
   };
   stopOaPreview = stop;
   try {
-    try { stream = await navigator.mediaDevices.getUserMedia(MIC); }
+    try { stream = await navigator.mediaDevices.getUserMedia(micOptions($("setAudioMode").value)); }
     catch (e) { throw new Error("마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요"); }
     if (stopOaPreview !== stop) { stream.getTracks().forEach(t => t.stop()); return; }
     for (const t of stream.getAudioTracks()) t.enabled = false;
