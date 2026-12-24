@@ -905,10 +905,12 @@ function openSettings() {
   $("moreWays").open = !!(brain.key || (cloud.key && cloud.speech === "openai") || voice.pick);
   for (const b of $("themePicks").children) b.setAttribute("aria-pressed", String(b.dataset.id === settings.theme));
   show("scrSettings");
+  $("scrSettings").scrollTop = 0;
 }
 function init() {
   initBubbleLive();
   initHome();
+  initInstall();
   initTcForm();
   for (let a = 3; a <= 9; a++) { const o = document.createElement("option"); o.value = String(a); o.textContent = `${a}살`; $("setAge").append(o); }
   for (const t of THEMES) {

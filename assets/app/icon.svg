@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="sea" x2=".22" y2="1">
+      <stop stop-color="#57ede0"/><stop offset=".5" stop-color="#0bb4dc"/><stop offset="1" stop-color="#0764c4"/>
+    </linearGradient>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".7" stop-color="#f5fdff"/><stop offset="1" stop-color="#c2edff"/>
+    </linearGradient>
+    <linearGradient id="phone" x2=".3" y2="1">
+      <stop stop-color="#12db9a"/><stop offset="1" stop-color="#00a78a"/>
+    </linearGradient>
+    <linearGradient id="heart" x2="0" y2="1">
+      <stop stop-color="#ff91a6"/><stop offset="1" stop-color="#f54768"/>
+    </linearGradient>
+    <path id="bubble" d="M256 82C149 82 66 150 66 242c0 53 26 94 76 126l-7 48q-3 21 18 13l67-29c118 18 226-49 226-158 0-92-83-160-190-160Z"/>
+    <path id="receiver" d="M156 162q6-12 23-12h22q11 0 16 13l16 42q4 11-5 20l-20 16c12 24 35 46 59 57l17-22q7-9 20-5l43 15q13 4 13 18v20q0 18-15 24c-85 34-218-98-189-186Z"/>
+    <path id="star" d="M0-36Q4-5 32 0 4 5 0 36-5 5-32 0-5-6 0-36"/>
+  </defs>
+  <path fill="url(#sea)" d="M0 0h512v512H0z"/>
+  <path d="M-24 348Q62 307 245 406T544 378V530H-24Z" fill="#023f9d" opacity=".18"/>
+  <path d="M-23 449Q160 473 319 389T531 360V530H-23Z" fill="#15dde4" opacity=".25"/>
+  <g fill="#d8ffff" opacity=".65"><circle cx="444" cy="89" r="13"/><circle cx="464" cy="132" r="6"/><circle cx="57" cy="356" r="11"/><circle cx="85" cy="389" r="6"/></g>
+  <use href="#bubble" y="17" fill="#055599" opacity=".48"/>
+  <use href="#bubble" y="8" fill="#95d6f5"/>
+  <use href="#bubble" fill="url(#shell)"/>
+  <use href="#receiver" y="6" fill="#037e75"/>
+  <use href="#receiver" fill="url(#phone)"/>
+  <path d="M310 240c-9-6-52-34-52-63 0-32 37-42 52-17 16-25 53-15 53 17 0 29-43 57-53 63Z" fill="url(#heart)"/>
+  <path d="M271 176q0-12 12-13" stroke="#ffd5e0" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <use href="#star" x="104" y="103" fill="#fff493"/>
+  <use href="#star" x="405" y="385" fill="#ffe567"/>
+</svg>

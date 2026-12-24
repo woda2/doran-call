@@ -101,7 +101,23 @@ if (!markup.includes(anchor)) throw new Error("settings anchor not found");
 markup = markup.replace(anchor, keyFields + anchor);
 const head = "<h2>보호자 설정</h2>";
 if (!markup.includes(head)) throw new Error("settings heading not found");
-markup = markup.replace(head, '<div class="sethead">' + head + '<button class="secondary" id="btnSaveTop" type="button">저장</button></div>');
+markup = markup.replace(head, `<div class="sethead">${head}<button class="secondary" id="btnSaveTop" type="button">저장</button></div>
+    <div class="install">
+      <button id="btnInstallApp" type="button" aria-labelledby="installLabel" aria-describedby="installIntro" aria-controls="installHelp" aria-expanded="false">
+        <img src="assets/app/icon-192.png" alt="" width="52" height="52">
+        <span><strong id="installLabel">앱 다운로드하기</strong><small id="installIntro">홈 화면에서 바로 열어요</small></span>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      </button>
+      <div id="installHelp" hidden>
+        <p id="installSteps"></p>
+        <p id="installBrowser"></p>
+        <div class="install-link">
+          <input id="appUrl" type="text" readonly aria-label="도란도란 전화 주소" value="https://woda2.github.io/doran-call/">
+          <button type="button" class="secondary" id="copyAppUrl">주소 복사</button>
+        </div>
+      </div>
+      <p id="installStatus" role="status"></p>
+    </div>`);
 // Shown on the home screen so a screenshot tells which build a phone is really running (pages get cached).
 let version = "dev";
 try { version = String(Number(execSync("git rev-list --count HEAD", { encoding: "utf8" }).trim()) + 1); } catch (e) {}
@@ -141,6 +157,26 @@ const extraCss = `
 .keyrow span{color:var(--ink-soft);font-size:.9rem;flex:1;min-width:10em;overflow-wrap:anywhere}
 .sethead{position:sticky;top:-22px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg);padding:30px 0 8px;margin:-30px 0 -8px}
 .sethead .secondary{flex:none;padding:8px 20px;font-size:1rem}
+.install{background:var(--surface);border-radius:22px;box-shadow:0 3px 0 var(--line);border:1px solid var(--line)}
+#btnInstallApp{width:100%;padding:12px 14px;display:flex;gap:12px;align-items:center;text-align:left;
+  border:0;background:none;border-radius:inherit;color:var(--ink);touch-action:manipulation}
+#btnInstallApp img{width:52px;height:52px;border-radius:15px;box-shadow:0 2px 5px #117c9a30}
+#btnInstallApp strong{font:1.18rem/1.35 var(--font-display);display:block}
+#btnInstallApp small{color:var(--ink-soft);font-size:.88rem}
+#btnInstallApp .ic{margin-left:auto;background:#087398;color:white;border-radius:50%;width:40px;height:40px;padding:9px;flex:none}
+#btnInstallApp:disabled{cursor:default}
+#btnInstallApp:disabled .ic{display:none}
+#btnInstallApp:active:not(:disabled){background:var(--bg)}
+#installHelp,#installStatus:not(:empty){margin:0 14px;padding:12px 0;border-top:1px solid var(--line);font-size:.94rem}
+#installHelp{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
+.install-link{display:flex;min-width:0;align-items:center;gap:8px;flex-wrap:wrap}
+#appUrl{flex:1 1 260px;min-width:0;border:0;background:var(--bg);border-radius:10px;padding:10px;font:14px/1.5 system-ui,sans-serif}
+#copyAppUrl{flex:1 0 auto;padding:8px 12px;font-size:1rem;min-height:44px}
+@media(max-width:360px){
+  #btnInstallApp{gap:9px;padding:12px 10px}
+  #btnInstallApp img{width:44px;height:44px;border-radius:12px}
+  #btnInstallApp small{font-size:.8rem}
+}
 .ver{font-weight:400;color:var(--ink-soft);font-size:.85rem}
 #errLine{position:fixed;left:8px;right:8px;top:8px;z-index:99;margin:0;background:#FFF3EF;color:#7A1C0C;border:2px solid #E2725B;border-radius:12px;padding:8px 12px;font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
 .more{border-top:2px dashed var(--line);padding-top:12px}
@@ -154,7 +190,7 @@ const bundled = await build({
   platform: "browser", target: "es2020", minify: true, write: false, legalComments: "none",
 });
 const brainJs = bundled.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
-const standalone = ["standalone", "realtime", "typecast", "live-voice"].map(file =>
+const standalone = ["install", "standalone", "realtime", "typecast", "live-voice"].map(file =>
   readFileSync(`src/${file}.js`, "utf8")).join("\n") + "init();\n})();\n";
 
 const html = `<!doctype html>
@@ -163,6 +199,12 @@ const html = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#087DA9">
+<meta name="apple-mobile-web-app-title" content="도란도란 전화">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/app/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/app/icon-192.png">
 <title>도란도란 전화</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>

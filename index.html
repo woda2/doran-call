@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#087DA9">
+<meta name="apple-mobile-web-app-title" content="도란도란 전화">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/app/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/app/icon-192.png">
 <title>도란도란 전화</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -559,6 +565,26 @@ details.log summary{font-family:var(--font-display);cursor:pointer}
 .keyrow span{color:var(--ink-soft);font-size:.9rem;flex:1;min-width:10em;overflow-wrap:anywhere}
 .sethead{position:sticky;top:-22px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--bg);padding:30px 0 8px;margin:-30px 0 -8px}
 .sethead .secondary{flex:none;padding:8px 20px;font-size:1rem}
+.install{background:var(--surface);border-radius:22px;box-shadow:0 3px 0 var(--line);border:1px solid var(--line)}
+#btnInstallApp{width:100%;padding:12px 14px;display:flex;gap:12px;align-items:center;text-align:left;
+  border:0;background:none;border-radius:inherit;color:var(--ink);touch-action:manipulation}
+#btnInstallApp img{width:52px;height:52px;border-radius:15px;box-shadow:0 2px 5px #117c9a30}
+#btnInstallApp strong{font:1.18rem/1.35 var(--font-display);display:block}
+#btnInstallApp small{color:var(--ink-soft);font-size:.88rem}
+#btnInstallApp .ic{margin-left:auto;background:#087398;color:white;border-radius:50%;width:40px;height:40px;padding:9px;flex:none}
+#btnInstallApp:disabled{cursor:default}
+#btnInstallApp:disabled .ic{display:none}
+#btnInstallApp:active:not(:disabled){background:var(--bg)}
+#installHelp,#installStatus:not(:empty){margin:0 14px;padding:12px 0;border-top:1px solid var(--line);font-size:.94rem}
+#installHelp{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
+.install-link{display:flex;min-width:0;align-items:center;gap:8px;flex-wrap:wrap}
+#appUrl{flex:1 1 260px;min-width:0;border:0;background:var(--bg);border-radius:10px;padding:10px;font:14px/1.5 system-ui,sans-serif}
+#copyAppUrl{flex:1 0 auto;padding:8px 12px;font-size:1rem;min-height:44px}
+@media(max-width:360px){
+  #btnInstallApp{gap:9px;padding:12px 10px}
+  #btnInstallApp img{width:44px;height:44px;border-radius:12px}
+  #btnInstallApp small{font-size:.8rem}
+}
 .ver{font-weight:400;color:var(--ink-soft);font-size:.85rem}
 #errLine{position:fixed;left:8px;right:8px;top:8px;z-index:99;margin:0;background:#FFF3EF;color:#7A1C0C;border:2px solid #E2725B;border-radius:12px;padding:8px 12px;font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
 .more{border-top:2px dashed var(--line);padding-top:12px}
@@ -592,7 +618,7 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
     <ul class="friends" id="friendList"></ul>
     <details class="grown">
       <summary>
-        <strong>보호자께 <span class="ver">· 버전 25</span></strong>
+        <strong>보호자께 <span class="ver">· 버전 26</span></strong>
         <span class="status-toggle">통화 상태 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
         <span class="guardian-note">친구들의 말은 AI가 만들어요. 아이 곁에서 함께 써 주세요.</span>
         <span class="notice" id="noticeLine" role="status" hidden></span>
@@ -605,6 +631,22 @@ document.getElementById("errLine").onclick = function () { this.hidden = true; }
 
   <section class="screen settings" id="scrSettings" hidden>
     <div class="sethead"><h2>보호자 설정</h2><button class="secondary" id="btnSaveTop" type="button">저장</button></div>
+    <div class="install">
+      <button id="btnInstallApp" type="button" aria-labelledby="installLabel" aria-describedby="installIntro" aria-controls="installHelp" aria-expanded="false">
+        <img src="assets/app/icon-192.png" alt="" width="52" height="52">
+        <span><strong id="installLabel">앱 다운로드하기</strong><small id="installIntro">홈 화면에서 바로 열어요</small></span>
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      </button>
+      <div id="installHelp" hidden>
+        <p id="installSteps"></p>
+        <p id="installBrowser"></p>
+        <div class="install-link">
+          <input id="appUrl" type="text" readonly aria-label="도란도란 전화 주소" value="https://woda2.github.io/doran-call/">
+          <button type="button" class="secondary" id="copyAppUrl">주소 복사</button>
+        </div>
+      </div>
+      <p id="installStatus" role="status"></p>
+    </div>
     <div class="row2">
       <div class="field">
         <label for="setName">아이 별명 (선택)</label>
@@ -4143,6 +4185,90 @@ const lip = {
   stop() { this.tl = null; this.at = null; },
 };
 
+// Chrome offers one prompt at a time. Only the guardian's tap can use it.
+function initInstall() {
+  const button = $("btnInstallApp"), help = $("installHelp"), status = $("installStatus");
+  const standalone = matchMedia("(display-mode: standalone)");
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(navigator.userAgent);
+  let offer = null, installed = false;
+
+  function showHelp(visible) {
+    help.hidden = !visible;
+    button.setAttribute("aria-expanded", String(visible));
+  }
+  function markInstalled() {
+    installed = true;
+    offer = null;
+    button.disabled = true;
+    showHelp(false);
+    $("installLabel").textContent = "앱 설치 완료";
+    $("installIntro").textContent = "홈 화면에서 도란도란 전화를 열 수 있어요";
+    status.textContent = "";
+  }
+  function checkDisplay() {
+    if (standalone.matches || navigator.standalone) markInstalled();
+  }
+  checkDisplay();
+  standalone.addEventListener?.("change", checkDisplay);
+  window.addEventListener("pageshow", checkDisplay);
+  window.addEventListener("appinstalled", markInstalled);
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    if (installed) return;
+    offer = event;
+    status.textContent = help.hidden ? "" : "설치할 준비가 됐어요. 위의 ‘앱 다운로드하기’를 다시 눌러 주세요.";
+  });
+
+  $("installSteps").textContent = ios
+    ? "Safari에서 공유 버튼을 누르고 ‘홈 화면에 추가’를 골라요. ‘웹 앱으로 열기’를 켜고 ‘추가’를 누르세요."
+    : android
+      ? "크롬 오른쪽 위 ⋮ 에서 ‘홈 화면에 추가’ 또는 ‘설치 및 바로가기 만들기’를 고르고 ‘설치’를 누르세요."
+      : "크롬이나 Edge의 주소창에서 설치 아이콘을 누르거나 브라우저 메뉴에서 ‘앱 설치’를 선택하세요.";
+  $("installBrowser").textContent = "카톡이나 ChatGPT에서 열었다면 아래 주소를 복사해 " +
+    (ios ? "Safari" : "크롬") + " 주소창에 붙여 넣어 주세요.";
+
+  button.addEventListener("click", async () => {
+    if (installed || button.disabled) return;
+    status.textContent = "";
+    if (!offer) { showHelp(help.hidden); return; }
+    const current = offer;
+    offer = null;
+    button.disabled = true;
+    showHelp(false);
+    try {
+      const result = await current.prompt();
+      const choice = result || await current.userChoice;
+      if (!installed) status.textContent = choice?.outcome === "accepted"
+        ? "설치를 요청했어요. 잠시 후 홈 화면을 확인해 주세요."
+        : "설치를 취소했어요. 다시 누르면 설치 방법을 볼 수 있어요.";
+    } catch {
+      if (!installed) showHelp(true);
+    } finally {
+      button.disabled = installed;
+    }
+  });
+  $("copyAppUrl").addEventListener("click", async () => {
+    // Only copy the public app address, never query parameters or form data.
+    const address = $("appUrl");
+    try {
+      await navigator.clipboard.writeText(address.value);
+      status.textContent = "주소를 복사했어요. " + (ios ? "Safari" : "크롬") + "에서 열어 주세요.";
+    } catch {
+      address.focus();
+      address.select();
+      address.setSelectionRange(0, address.value.length);
+      status.textContent = "주소를 길게 눌러 ‘복사’를 선택하세요.";
+    }
+  });
+
+  if (location.protocol === "https:") {
+    // Some embedded browsers block even reading navigator.serviceWorker.
+    try { navigator.serviceWorker?.register("./sw.js").catch(() => {}); } catch {}
+  }
+}
+
 /* ================= standalone: the browser's own voice and ears, Claude API for the mind ================= */
 const KEYSTORE = "doran.key.v1", SPEEDSTORE = "doran.speed.v1";
 const brain = { api: null, off: false, key: "", speed: "smart", problem: "" };
@@ -5050,10 +5176,12 @@ function openSettings() {
   $("moreWays").open = !!(brain.key || (cloud.key && cloud.speech === "openai") || voice.pick);
   for (const b of $("themePicks").children) b.setAttribute("aria-pressed", String(b.dataset.id === settings.theme));
   show("scrSettings");
+  $("scrSettings").scrollTop = 0;
 }
 function init() {
   initBubbleLive();
   initHome();
+  initInstall();
   initTcForm();
   for (let a = 3; a <= 9; a++) { const o = document.createElement("option"); o.value = String(a); o.textContent = `${a}살`; $("setAge").append(o); }
   for (const t of THEMES) {
